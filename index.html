@@ -443,6 +443,30 @@ dialog[open] { display: flex; flex-direction: column; }
   .tablewrap .cell-label { display: none!important; }
 }
 
+.points-summary { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px 21px; margin:12px 0 16px; padding:13px 15px; background:#edf3e3; border:1px solid #d4dfca; border-radius:14px; }
+.points-summary > div { min-width:0; }
+.points-summary span,.points-summary small { display:block; color:#485c43; font-size:12px; }
+.points-summary strong { display:block; font:900 clamp(22px,4vw,33px)/1.15 var(--display); color:#243920; }
+.points-summary b { font-size:14px; }
+.reward-hint { margin:10px 0 0; }
+.reward-section { border-top:1px solid var(--line); padding:15px 0 2px; margin-top:16px; }
+.reward-error { padding:10px 12px; border-left:3px solid #ac4730; background:#fff0eb; color:#7b3323; margin:12px 0; }
+.reward-section .modalfoot { margin-top:12px; }
+@media (max-width:600px) { .points-summary { gap:6px 14px; padding:10px 11px; } }
+@media print {
+  body:has(#modal[open]) .shell,
+  body:has(#modal[open]) #sidebar,
+  #modal .reward-section,
+  #modal .dialog-bar button,
+  #modal .modalfoot { display:none!important; }
+  #modal[open] { position:static; width:100%; max-width:none; max-height:none; margin:0; padding:0; border:0; box-shadow:none; overflow:visible; }
+  #modalbody { overflow:visible; }
+}
+.family-preview { margin-top: 12px; }
+.family-preview label { display:flex; flex-wrap:wrap; align-items:center; gap:6px 10px; min-width:0; font-weight:750; }
+.family-preview select { min-width:0; }
+@media (max-width:600px) { .family-preview label, .family-preview select { width:100%; } }
+
 </style><meta name="theme-color" content="#141b15">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="One Dream">
@@ -487,7 +511,7 @@ function options(a,sel){return a.map(x=>`<option ${x===sel?'selected':''}>${esc(
 function field(label,name,type='text',value=''){return `<label>${label}<input name="${name}" type="${type}" value="${esc(value)}" required></label>`}
 function select(label,name,a){return `<label>${label}<select name="${name}">${options(a)}</select></label>`}
 function form(kind,title,fields){modal(title,`<form onsubmit="saveForm(event,'${kind}')"><div class="formgrid">${fields}</div><div class="modalfoot">${btn('Cancel',"$('#modal').close()") }<button class="primary" type="submit">Save changes</button></div></form>`)}
-function exportCSV(kind=route){let data=kind==='students'?students:kind==='admissions'?leads:kind==='attendance'?students.map(s=>({id:s.id,name:s.name,batch:s.batch,status:s.attendance})):kind==='fees'?students.map(s=>({id:s.id,name:s.name,status:s.fee,charge:4000})):batches;const keys=Object.keys(data[0]);let csv=[keys.join(','),...data.map(x=>keys.map(k=>'"'+String(x[k]).replaceAll('"','""')+'"').join(','))].join('\n');let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download=`one-dream-${kind}.csv`;a.click();URL.revokeObjectURL(a.href);toast('CSV downloaded')}
+function exportCSV(kind=route){let data=kind==='students'?students:kind==='admissions'?leads:kind==='attendance'?students.map(s=>({id:s.id,name:s.name,batch:s.batch,status:s.attendance})):kind==='fees'?students.map(s=>({id:s.id,name:s.name,status:invoiceTotals(s.id).status,charge:monthlyCharge,pointsDiscount:invoiceTotals(s.id).discount,outstanding:invoiceTotals(s.id).outstanding})):batches;const keys=Object.keys(data[0]);let csv=[keys.join(','),...data.map(x=>keys.map(k=>'"'+String(x[k]).replaceAll('"','""')+'"').join(','))].join('\n');let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download=`one-dream-${kind}.csv`;a.click();URL.revokeObjectURL(a.href);toast('CSV downloaded')}
 function toolbar(placeholder,extra=''){return `<div class="toolbar"><input type="search" aria-label="${placeholder}" placeholder="${placeholder}" value="${esc(filter)}" oninput="filter=this.value;renderContent()">${extra}</div>`}
 function visibleStudents(){return students.filter(s=>(s.name+' '+s.id+' '+s.level+' '+s.batch).toLowerCase().includes(filter.toLowerCase()))}
 const navigationGroups = [
@@ -577,7 +601,7 @@ function admissionBoard(entries) {
     const matching = entries.filter(({lead}) => lead.status === stage);
     return `<section class="lane"><h2 class="lane-title">${stage} <span class="badge">${matching.length}</span></h2>
       ${matching.length ? matching.map(({lead, index}) => `<article class="card lead-tile"><h3>${esc(lead.name)}</h3>${badge(lead.source)}
-        <p>${esc(lead.programme)}<br>${esc(lead.date || 'No trial date')}</p>${btn('Manage enquiry',`leadDetail(${index})`,'small')}</article>`).join('') :
+        <p>${esc(lead.programme)}<br>${esc(lead.date || 'No trial date')}${lead.referrer?'<br>Referred by '+esc(studentById(lead.referrer)?.name || lead.referrer):''}</p>${btn('Manage enquiry',`leadDetail(${index})`,'small')}</article>`).join('') :
         '<p class="lane-empty">No matching enquiries</p>'}
     </section>`;
   }).join('')}</div>`;
@@ -600,18 +624,15 @@ function admissionsPage() {
 function render(){route=location.hash.slice(1)||'overview';if(!nav.some(x=>x[0]===route))route='overview';sidebar();renderContent();syncNavigation(false)}
 function renderContent(){let focus=document.activeElement?.type==='search',pos=document.activeElement?.selectionStart;$('#app').innerHTML=pages[route]()+`<div class="footerline">One Dream · Gymnastics & Calisthenics Fitness</div>`;if(focus){let el=$('#app input[type=search]');el?.focus();el?.setSelectionRange(pos,pos)}}
 const pages={};
-pages.overview=()=>trainingHero('CENTRE OVERVIEW','TRAINING','FLOOR.','Track attendance, classes and enrolments from one workspace.',role==='Coach' ? '<a class="hero-secondary" href="#attendance">Open attendance</a>' : btn('New enquiry',"newLead()",'primary')+'<a class="hero-secondary" href="#batches">View timetable</a>')+stats([['Active placements','84','Across 12 batches'],['Seat occupancy','87.5%','12 seats available'],['Attendance this week','87.5%','294 of 336 scheduled records'],['Outstanding fees','₹48,000','18 accounts to follow up']])+dashboardLinks()+`<div class="grid">${card('Batch occupancy',`<div class="bars">${levels.map((l,i)=>`<div class="barrow"><span>${l}</span><div class="track"><div class="fill" style="width:${[100,93.75,87.5,81.25,87.5,75][i]}%"></div></div><span>${[16,15,14,13,14,12][i]} / 16</span></div>`).join('')}</div>`, '<span class="badge">This month</span>')}${card('Today’s classes',batches.slice(0,4).map(b=>`<div class="schedule"><span class="time">${b.time}</span><div><b>${b.level}</b><p>${b.coach} · ${b.id} · ${b.filled} students</p></div>${badge('Scheduled')}</div>`).join(''),'<a class="btnlink" href="#batches">Timetable</a>')}</div><div class="grid equal">${card('Your attention, where it matters',`<div class="schedule"><span class="letters">06</span><div><b>Trial no-shows to reconnect with</b><p>Offer a suitable slot and record the outcome.</p><a href="#admissions" class="btnlink">Review admissions</a></div></div><div class="schedule"><span class="letters">18</span><div><b>Partial or unpaid fee accounts</b><p>Verify payments before sending a reminder.</p><a href="#fees" class="btnlink">Review fee ledger</a></div></div><div class="schedule"><span class="letters">03</span><div><b>Skill assessments need a coach review</b><p>Celebrate progress with an approved parent update.</p><a href="#skills" class="btnlink">Open skill tracker</a></div></div>`)}${card('Admissions this month',`<div class="chart">${[['Enquiries',60],['Booked',36],['Attended',30],['Enrolled',18]].map(([t,v])=>`<div style="height:${v/60*130}px"><b>${v}</b><span>${t}</span></div>`).join('')}</div><p style="margin-top:40px">30% enquiry-to-enrolment conversion this month.</p>`)}</div>`;
+pages.overview=()=>trainingHero('CENTRE OVERVIEW','TRAINING','FLOOR.','Track attendance, classes and enrolments from one workspace.',role==='Coach' ? '<a class="hero-secondary" href="#attendance">Open attendance</a>' : btn('New enquiry',"newLead()",'primary')+'<a class="hero-secondary" href="#batches">View timetable</a>')+stats([['Active placements','84','Across 12 batches'],['Seat occupancy','87.5%','12 seats available'],['Attendance this week','87.5%','294 of 336 scheduled records'],['Outstanding fees',rupees(students.reduce((sum,s)=>sum+invoiceTotals(s.id).outstanding,0)),'After applied discounts']])+dashboardLinks()+`<div class="grid">${card('Batch occupancy',`<div class="bars">${levels.map((l,i)=>`<div class="barrow"><span>${l}</span><div class="track"><div class="fill" style="width:${[100,93.75,87.5,81.25,87.5,75][i]}%"></div></div><span>${[16,15,14,13,14,12][i]} / 16</span></div>`).join('')}</div>`, '<span class="badge">This month</span>')}${card('Today’s classes',batches.slice(0,4).map(b=>`<div class="schedule"><span class="time">${b.time}</span><div><b>${b.level}</b><p>${b.coach} · ${b.id} · ${b.filled} students</p></div>${badge('Scheduled')}</div>`).join(''),'<a class="btnlink" href="#batches">Timetable</a>')}</div><div class="grid equal">${card('Your attention, where it matters',`<div class="schedule"><span class="letters">06</span><div><b>Trial no-shows to reconnect with</b><p>Offer a suitable slot and record the outcome.</p><a href="#admissions" class="btnlink">Review admissions</a></div></div><div class="schedule"><span class="letters">18</span><div><b>Partial or unpaid fee accounts</b><p>Verify payments before sending a reminder.</p><a href="#fees" class="btnlink">Review fee ledger</a></div></div><div class="schedule"><span class="letters">03</span><div><b>Skill assessments need a coach review</b><p>Celebrate progress with an approved parent update.</p><a href="#skills" class="btnlink">Open skill tracker</a></div></div>`)}${card('Admissions this month',`<div class="chart">${[['Enquiries',60],['Booked',36],['Attended',30],['Enrolled',18]].map(([t,v])=>`<div style="height:${v/60*130}px"><b>${v}</b><span>${t}</span></div>`).join('')}</div><p style="margin-top:40px">30% enquiry-to-enrolment conversion this month.</p>`)}</div>`;
 window.addEventListener('hashchange',()=>{filter='';tab='';admissionStage='';render()});$('#role').onchange=e=>{role=e.target.value;location.hash=role==='Parent'?'parent':'overview';render()};window.addEventListener('DOMContentLoaded',render);
-function newLead(){form('lead','New enquiry',field('Parent / student name','name')+select('Source','source',['Website','WhatsApp','Instagram','Walk-in','Call','Referral','Campaign'])+select('Programme','programme',["Children’s gymnastics",'Adult gymnastics','Calisthenics','Personal training','ADHD-focused development','Fitness / weight loss'])+field('Preferred trial date','date','date')+field('Phone number','phone','tel')+select('Communication permission','permission',['Operational updates only','Operational + marketing','Not recorded']))}
-function newStudent(){form('student','Enrol a student',field('Student name','name')+select('Programme','programme',["Children’s gymnastics",'Adult gymnastics','Calisthenics','Personal training','ADHD-focused development','Fitness / weight loss'])+select('Level','level',levels)+select('Batch','batch',batches.map(b=>b.id))+field('Date of birth','dob','date')+field('Guardian name','guardian'))}
 function saveForm(e,kind){e.preventDefault();let d=Object.fromEntries(new FormData(e.target));if(kind==='lead')leads.unshift({...d,status:'New'});if(kind==='student')students.unshift({id:'OD-'+(1001+students.length),...d,coach:'Meera',age:9,status:'Active',fee:'Overdue',attendance:'Present',progress:0,consent:false});if(kind==='programme')plans.unshift({name:d.name,price:d.price,duration:d.duration});if(kind==='template')messages.push({name:d.name,type:d.type,status:'Draft',trigger:d.trigger,sent:0});$('#modal').close();log('Changes saved for this session');renderContent()}
 pages.students=()=>head('Student records','Every student. One connected story.','Profiles, guardians, enrolment, progress and communication.',btn('Export CSV',"exportCSV('students')")+btn('Enrol student',"newStudent()",'primary'))+card('Student directory',toolbar('Search student, level, batch or ID')+table(['Student','Programme / level','Batch / coach','Status','Fees',''],visibleStudents().slice(0,30).map(s=>[person(s),`${s.programme}<small>${s.level}</small>`,`${s.batch}<small>${s.coach}</small>`,badge(s.status),badge(s.fee),btn('View profile',`profile('${s.id}')`,'small')]))+`<p class="footerline">Showing up to 30 of ${visibleStudents().length} matching records.</p>`);
-function profile(id){let s=students.find(x=>x.id===id);modal(s.name,`<div class="person"><span class="letters">${s.id.slice(-2)}</span><div>${s.id}<small>${s.programme} · ${s.level}</small></div></div><div class="tabs" style="margin-top:20px">${['Overview','Health & consent','Fees','Progress','Media'].map(x=>btn(x,`profileTab('${id}','${x}')`,'small')).join('')}</div><div id="profilecontent"></div>`);profileTab(id,'Overview')}
-function profileTab(id,t){let s=students.find(x=>x.id===id),c='';if(t==='Overview')c=`<div class="splitdetails"><div><h3>Student</h3><p>Age ${s.age} · ${s.gender||'Not recorded'}<br>${s.batch} · Coach ${s.coach}<br>Enrolled 01 Sep 2026</p></div><div><h3>Guardian & emergency</h3><p>Guardian contact not recorded<br>Emergency contact not recorded<br>Address: Bengaluru</p></div></div><label>Staff-only notes<textarea rows="3" style="width:100%">Review next level readiness with assigned coach.</textarea></label><div class="modalfoot">${btn('Save note',"log('Staff note saved for this session')",'primary')}${btn('Manage enrolment',`enrolment('${id}')`)}</div>`;if(t==='Health & consent')c=`<h3>Restricted health record</h3><p>Medical conditions: Not recorded<br>Allergies: Not recorded<br>Injury notes: Not recorded</p>${['Guardian consent form received','Operational WhatsApp permission','Marketing permission','Private media sharing permission','Public media approval'].map((x,i)=>`<label class="checkrow"><input type="checkbox" ${i<2?'checked':''}>${x}</label>`).join('')}`;if(t==='Fees')c=`${table(['Plan','Status','Balance'],[['Monthly · ₹4,000',badge(s.fee),s.fee==='Paid'?'₹0':s.fee==='Partial'?'₹2,000':'₹4,000']])}<p>Renewal date: 01 Nov 2026</p>${btn('View invoice',`invoice('${id}')`)}`;if(t==='Progress')c=`<h3>${s.progress}% assigned skills achieved</h3><div class="progress"><i style="width:${s.progress}%"></i></div><p>Attendance and assessment history</p>${table(['Date','Update','Coach'],[['30 Sep','Handstand · Practising','Meera'],['27 Sep','Pencil hold · Achieved','Meera'],['25 Sep','Attendance · Present','Meera']])}`;if(t==='Media')c=`<div class="media-thumb">▣</div><h3>Private progress clip</h3><p>No media file attached.</p>${badge('Guardian permission required')}`;$('#profilecontent').innerHTML=c}
+function profile(id){let s=studentById(id);if(!s)return;modal(s.name,`<div class="person"><span class="letters">${s.id.slice(-2)}</span><div>${esc(s.id)}<small>${esc(s.programme)} · ${esc(s.level)}</small></div></div>${pointsSummary(id)}<div class="tabs" style="margin-top:20px">${['Overview','Health & consent','Fees','Points','Progress','Media'].map(x=>btn(x,`profileTab('${id}','${x}')`,'small')).join('')}</div><div id="profilecontent"></div>`);profileTab(id,'Overview')}
+function profileTab(id,t){let s=students.find(x=>x.id===id),c='';if(t==='Overview')c=`<div class="splitdetails"><div><h3>Student</h3><p>Age ${s.age} · ${s.gender||'Not recorded'}<br>${s.batch} · Coach ${s.coach}<br>Enrolled 01 Sep 2026</p></div><div><h3>Guardian & emergency</h3><p>Guardian contact not recorded<br>Emergency contact not recorded<br>Address: Bengaluru</p></div></div><label>Staff-only notes<textarea rows="3" style="width:100%">Review next level readiness with assigned coach.</textarea></label><div class="modalfoot">${btn('Save note',"log('Staff note saved for this session')",'primary')}${btn('Manage enrolment',`enrolment('${id}')`)}</div>`;if(t==='Health & consent')c=`<h3>Restricted health record</h3><p>Medical conditions: Not recorded<br>Allergies: Not recorded<br>Injury notes: Not recorded</p>${['Guardian consent form received','Operational WhatsApp permission','Marketing permission','Private media sharing permission','Public media approval'].map((x,i)=>`<label class="checkrow"><input type="checkbox" ${i<2?'checked':''}>${x}</label>`).join('')}`;if(t==='Fees')c=`${table(['Plan','Status','Balance'],[['Monthly · ₹4,000',badge(s.fee),rupees(invoiceTotals(s.id).outstanding)]])}<p>Renewal date: 01 Nov 2026</p>${btn('View invoice',`invoice('${id}')`)}`;if(t==='Points')c=`${rewardHistory(id)}${referralOrigin(id)}${rewardsStaff()?'<div class="modalfoot">'+btn('Award referral points',`awardLater('${id}')`,'primary')+'</div>':''}`;if(t==='Progress')c=`<h3>${s.progress}% assigned skills achieved</h3><div class="progress"><i style="width:${s.progress}%"></i></div><p>Attendance and assessment history</p>${table(['Date','Update','Coach'],[['30 Sep','Handstand · Practising','Meera'],['27 Sep','Pencil hold · Achieved','Meera'],['25 Sep','Attendance · Present','Meera']])}`;if(t==='Media')c=`<div class="media-thumb">▣</div><h3>Private progress clip</h3><p>No media file attached.</p>${badge('Guardian permission required')}`;$('#profilecontent').innerHTML=c}
 function enrolment(id){modal('Manage enrolment',`<p>Manage enrolment for ${esc(students.find(s=>s.id===id).name)}.</p><div class="actions">${['Transfer','Hold','Renew','Exit'].map(x=>btn(x,`enrolAction('${id}','${x}')`)).join('')}</div>`)}
 function enrolAction(id,a){let s=students.find(x=>x.id===id);if(a==='Transfer'){modal('Transfer batch',`<label>Destination batch<select id="transfer">${options(batches.map(b=>b.id),s.batch)}</select></label><div class="modalfoot">${btn('Confirm transfer',`students.find(s=>s.id==='${id}').batch=$('#transfer').value;$('#modal').close();log('Batch transferred for this session');renderContent()`,'primary')}</div>`);return}s.status=a==='Hold'?'On hold':a==='Exit'?'Exited':'Active';$('#modal').close();log(a+' recorded for this session');renderContent()}
 pages.admissions=admissionsPage;
-function leadDetail(i){let l=leads[i];modal('Enquiry · '+l.name,`<p>${l.programme} · ${l.source}</p><div class="formgrid"><label>Outcome<select id="leadstatus">${options(['New','Trial booked','Attended','No-show','Enrolled','Waitlist','Closed'],l.status)}</select></label><label>Trial slot<input id="leaddate" value="${esc(l.date)}"></label></div><div class="note">Enrolling a lead updates its status. Create its student profile through Students → Enrol student.</div><div class="modalfoot">${btn('Save outcome',`leads[${i}].status=$('#leadstatus').value;leads[${i}].date=$('#leaddate').value;$('#modal').close();log('Trial outcome updated');renderContent()`,'primary')}</div>`)}
 pages.batches=()=>head('Batches & timetable','The right session for every level.','12 batches · 6 training levels · configurable capacity and coaches.',btn('Export timetable',"exportCSV('batches')"))+`<div class="tabs">${btn('Batch directory',"tab='';renderContent()",!tab?'selected':'')}${btn('Weekly timetable',"tab='week';renderContent()",tab?'selected':'')}</div>`+(tab==='week'?card('Weekly schedule',`<div class="week">${['Mon','Tue','Wed','Thu','Fri','Sat'].map((d,i)=>`<div class="day"><b>${d}</b>${batches.filter(b=>b.days.includes(d)).map(b=>`<div class="slot"><strong>${b.time} · ${b.id}</strong>${b.level}<br>${b.coach}<br>${b.filled} / ${b.capacity} seats</div>`).join('')}</div>`).join('')}</div>`):`<div class="mini-grid">${batches.map(b=>card(`${b.level} · ${b.id}`,`<p>${b.days}<br>${b.time} · Coach ${b.coach}</p><b>${b.filled} / ${b.capacity} seats</b><div class="progress"><i style="width:${b.filled/b.capacity*100}%"></i></div><p>${b.capacity-b.filled} open seats</p>${btn('Manage batch',`batchDetail('${b.id}')`,'small')}`)).join('')}</div>`);
 function batchDetail(id){let b=batches.find(x=>x.id===id);modal('Batch '+id,`<div class="formgrid"><label>Coach<select id="bc">${options(coaches,b.coach)}</select></label><label>Capacity<input id="cap" type="number" min="${b.filled}" value="${b.capacity}"></label><label>Time<input id="bt" type="time" value="${b.time}"></label><label>Days<input id="bd" value="${b.days}"></label></div><div class="modalfoot">${btn('Save batch',`saveBatch('${id}')`,'primary')}</div>`)}
 function saveBatch(id){let b=batches.find(x=>x.id===id),cap=Number($('#cap').value);if(cap<b.filled)return toast('Capacity cannot be below current enrolment');Object.assign(b,{capacity:cap,coach:$('#bc').value,time:$('#bt').value,days:$('#bd').value});$('#modal').close();log('Batch updated');renderContent()}
@@ -623,8 +644,7 @@ const skills=['Jumps','Plank','Pencil hold','Back bend','Candle stand hold','Han
 pages.skills=()=>head('Skills & progression','Small milestones. Lasting confidence.','Digitise each movement, assessment and level-promotion review.',btn('Parent-ready report',"window.print()")+btn('Add skill',"form('skill','Add curriculum skill',field('Skill name','name')+select('Level','level',levels)+field('Prerequisite','prerequisite'))",'primary'))+`<div class="toolbar"><select aria-label="Student skill profile">${options(students.slice(0,12).map(s=>s.name))}</select><select aria-label="Training level" onchange="tab=this.value;renderContent()">${options(levels,tab||'Basic 1')}</select></div>`+stats([['Assigned skills',skills.length,'Assigned curriculum'],['Achieved',skillStatus.filter(x=>x==='Achieved').length,'Coach-assessed milestones'],['Completion',Math.round(skillStatus.filter(x=>x==='Achieved').length/skills.length*100)+'%','Achieved / assigned skills'],['Next review','08 Oct','Assigned coach: Meera']])+card((tab||'Basic 1')+' · Skill matrix',table(['Movement','Prerequisite','Status','Assessment',''],skills.map((s,i)=>[s,i?'Coach readiness check':'None',`<select aria-label="Status for ${s}" onchange="skillStatus[${i}]=this.value;renderContent()">${options(['Not started','In progress','Practising','Achieved','Needs improvement'],skillStatus[i])}</select>`,'30 Sep 2026',btn('Feedback',`skillDetail(${i})`,'small')]))+`<div class="note">Completion supports review; promotion requires the coach to confirm prerequisites and readiness.</div>`);
 function skillDetail(i){modal(skills[i]+' · Assessment',`<p>Skill library → level → student assessment</p><div class="formgrid"><label>Assessment date<input type="date" value="2026-10-01"></label><label>Status<select id="ss">${options(['Not started','In progress','Practising','Achieved','Needs improvement'],skillStatus[i])}</select></label><label class="wide">Coach feedback<textarea rows="3">Continue form practice with coach supervision.</textarea></label></div><div class="note">Demonstration media can be linked with role-based visibility. No demonstration video attached.</div><div class="modalfoot">${btn('Save assessment',`skillStatus[${i}]=$('#ss').value;$('#modal').close();log('Assessment updated');renderContent()`,'primary')}</div>`)}
 let plans=[{name:'Children’s gymnastics',price:4000,duration:'Monthly'},{name:'Adult gymnastics',price:4500,duration:'Monthly'},{name:'Calisthenics',price:3500,duration:'Monthly'},{name:'Personal training',price:1200,duration:'Single session'}];
-pages.fees=()=>head('Fees & renewals','Every payment, accounted for.','Configurable packages, invoices, receipts and renewal follow-up.',btn('Export ledger',"exportCSV('fees')")+btn('Add fee plan',"form('programme','Configure fee plan',field('Programme','name')+field('Price (₹)','price','number')+select('Duration','duration',['Monthly','Quarterly','Half-yearly','Yearly','Personal training','Single session']))",'primary'))+stats([['Assessed charges','₹3,36,000','84 accounts × ₹4,000'],['Collected','₹2,88,000','Payments recorded'],['Outstanding','₹48,000','Partial + unpaid balances'],['Renewals due','12','In the next 7 days']])+`<div class="tabs">${['Ledger','Fee plans','Renewals'].map(x=>btn(x,`tab='${x}';renderContent()`,(tab||'Ledger')===x?'selected':'')).join('')}</div>`+(tab==='Fee plans'?`<div class="mini-grid">${plans.map(p=>card(esc(p.name),`<h1>₹${Number(p.price).toLocaleString('en-IN')}</h1><p>${p.duration}</p>${badge('Configurable')}<p>Admission fee and GST are configured separately.</p>`)).join('')}</div>`:card(tab==='Renewals'?'Renewal queue':'Student fee ledger',toolbar('Search student, level, batch or ID')+table(['Student','Plan','Status','Outstanding',''],visibleStudents().slice(tab==='Renewals'?0:60,tab==='Renewals'?12:84).map(s=>[person(s),'Monthly · ₹4,000',badge(s.fee),s.fee==='Paid'?'₹0':s.fee==='Partial'?'₹2,000':'₹4,000',btn('Invoice / payment',`invoice('${s.id}')`,'small')]))))+`<div class="note">Connect a payment gateway to collect online payments.</div>`;
-function invoice(id){let s=students.find(x=>x.id===id);modal('Invoice · INV-'+id,`<div class="splitdetails"><div><h3>One Dream</h3><p>Invoice<br>${s.name} · ${s.id}</p></div><div><h3>October 2026</h3><p>Due: 01 Oct<br>Renewal: 01 Nov</p></div></div>${table(['Item','Amount'],[['Monthly gymnastics','₹4,000'],['Admission fee','₹0'],['GST (not configured)','₹0'],['Total','₹4,000']])}<p>Current state: ${badge(s.fee)}</p><label>Update payment status<select id="paystatus">${options(['Paid','Partial','Overdue','Refunded','Waived'],s.fee)}</select></label><div class="modalfoot">${btn('Print invoice',"window.print()")}${btn('Payment link',"toast('Connect a payment gateway to create payment links.')")}${btn('Record status',`students.find(s=>s.id==='${id}').fee=$('#paystatus').value;$('#modal').close();log('Ledger updated');renderContent()`,'primary')}</div>`)}
+pages.fees=()=>head('Fees & renewals','Every payment, accounted for.','Configurable packages, invoices, receipts and renewal follow-up.',btn('Export ledger',"exportCSV('fees')")+btn('Add fee plan',"form('programme','Configure fee plan',field('Programme','name')+field('Price (₹)','price','number')+select('Duration','duration',['Monthly','Quarterly','Half-yearly','Yearly','Personal training','Single session']))",'primary'))+stats([['Assessed charges','₹3,36,000','84 accounts × ₹4,000'],['Collected','₹2,88,000','Payments recorded'],['Outstanding',rupees(students.reduce((sum,s)=>sum+invoiceTotals(s.id).outstanding,0)),'After applied discounts'],['Renewals due','12','In the next 7 days']])+`<div class="tabs">${['Ledger','Fee plans','Renewals'].map(x=>btn(x,`tab='${x}';renderContent()`,(tab||'Ledger')===x?'selected':'')).join('')}</div>`+(tab==='Fee plans'?`<div class="mini-grid">${plans.map(p=>card(esc(p.name),`<h1>₹${Number(p.price).toLocaleString('en-IN')}</h1><p>${p.duration}</p>${badge('Configurable')}<p>Admission fee and GST are configured separately.</p>`)).join('')}</div>`:card(tab==='Renewals'?'Renewal queue':'Student fee ledger',toolbar('Search student, level, batch or ID')+table(['Student','Plan','Status','Outstanding',''],feeLedgerRows().map(s=>[person(s),'Monthly · ₹4,000',badge(s.fee),rupees(invoiceTotals(s.id).outstanding),btn('Invoice / payment',`invoice('${s.id}')`,'small')]))+feeLedgerMore()))+`<div class="note">Connect a payment gateway to collect online payments.</div>`;
 nav.splice(9,0,['engagement','↗','Engagement hub']);
 let journeys=[['Trial-to-enrolment','Trial booked','Confirmation → 24-hour reminder → outcome follow-up','Trial families',true],['Welcome journey','Enrolment confirmed','Welcome → batch details → first-week check-in','New students',true],['Attendance recovery','3 consecutive absences','Parent check-in → staff review → return confirmation','At-risk attendance',false],['Renewal journey','7 days before expiry','Renewal reminder → due-date check → front-desk task','Renewals due',true],['Birthday celebration','Birthday approaching','Optional greeting → celebration invitation','Birthday month',false],['Milestone celebration','Coach approves achievement','Progress update → parent acknowledgement','Recently achieved',true],['Inactive-lead reactivation','30 days without enrolment','Relevant programme invite → staff callback','Inactive leads',false],['Referral invitation','Eligible active family','Share invitation → trial → enrolment validation','Active families',false]];
 pages.engagement=()=>head('Engagement layer','Keep every family connected.','Segment your audience, build journeys and follow through on the response.',btn('Create campaign',"campaignForm()",'primary'))+stats([['Active journeys',journeys.filter(j=>j[4]).length,'Configured journeys'],['Renewal audience','12','Eligible contacts'],['Birthday audience','4','Birthdays this month'],['Staff follow-ups','7','Awaiting a human response']])+`<div class="tabs">${['Journeys','Audience segments','Campaigns','Referrals','Inbox'].map(x=>btn(x,`tab='${x}';renderContent()`,(tab||'Journeys')===x?'selected':'')).join('')}</div>`+engageBody();
@@ -640,7 +660,7 @@ let mediaItems=[{name:'Handstand assessment',type:'Video',scope:'Private student
 pages.media=()=>head('Photos & videos','Celebrate progress, with permission.','Tag by student, batch, event or skill. Keep private and public media separate.',btn('Add media record',"mediaForm()",'primary'))+`<div class="mini-grid">${mediaItems.map((m,i)=>card(m.name,`<div class="media-thumb">${m.type==='Video'?'▷':'▣'}</div>${badge(m.status)}<p>${m.scope}<br>${m.tag}</p>${btn('Review permissions',`mediaDetail(${i})`,'small')}`)).join('')}</div><div class="note">Connect media storage to upload and share photos or videos.</div>`;
 function mediaForm(){modal('Add media record',`<p>Select a file to add its details. Connect media storage to upload the file.</p><form onsubmit="event.preventDefault();mediaItems.push({name:$('#mn').value,type:'Photo',scope:'Private student',status:'Pending approval',tag:$('#mt').value});$('#modal').close();log('Media record added, file not uploaded');renderContent()"><div class="formgrid"><label>Title<input id="mn" required></label><label>Student / batch / event tag<input id="mt" required></label><label class="wide">Local file<input type="file" accept="image/*,video/*" required></label></div><div class="modalfoot"><button class="primary">Add record</button></div></form>`)}
 function mediaDetail(i){modal('Media access · '+mediaItems[i].name,`<p>${mediaItems[i].scope}</p>${['Parental media consent verified','Coach approved content','Public marketing approval recorded'].map(x=>`<label class="checkrow"><input type="checkbox">${x}</label>`).join('')}<div class="note">Private student media is shared only with authorised guardians. Public use needs separate approval.</div><div class="modalfoot">${btn('Save review',`mediaItems[${i}].status='Review recorded';$('#modal').close();log('Review recorded');renderContent()`,'primary')}</div>`)}
-pages.parent=()=>trainingHero('PARENT PORTAL','AARAV’S','TRAINING.','See the next session, recent milestones and attendance.',btn('Ask the front desk',"replyPreview('Parent request')",'primary'))+stats([['Next session','02 Oct','17:00 · Basic 1'],['Attendance','92%','This month'],['Skills achieved','8 / 12','Assigned curriculum'],['Fee balance','₹0','October plan paid']])+`<div class="grid equal">${card('Aarav’s progress',`<div class="person"><span class="letters">AR</span><div><b>Aarav Rao</b><small>Basic 1 · Coach Meera</small></div></div><div class="progress"><i style="width:67%"></i></div><p>8 of 12 assigned skills achieved</p>${table(['Recent milestone','Coach feedback'],[['Pencil hold','Achieved · good form'],['Back bend','Practising · keep building control']])}${btn('Print progress report',"window.print()")}`)}${card('Your next sessions',batches.slice(0,3).map((b,i)=>`<div class="schedule"><span class="time">0${i+2} Oct</span><div><b>Basic 1 · 17:00</b><p>Coach Meera · 60 minutes</p></div>${badge('Scheduled')}</div>`).join(''))}</div><div class="grid equal">${card('Fees & receipts',`<h1>₹4,000</h1>${badge('Paid')}<p>October monthly package<br>Next renewal: 01 November 2026</p>${btn('View receipt',"invoice('OD-1001')")}`)}${card('Private media & preferences',`<div class="media-thumb">▣</div><p>Approved progress media will appear here.</p>${btn('Communication preferences',"parentPrefs()")}`)}</div>`;
+pages.parent=familyPortal;
 function parentPrefs(){modal('Family preferences',`${['Operational WhatsApp updates','Progress milestone updates','Marketing invitations','Private media sharing','Public media use'].map((x,i)=>`<label class="checkrow"><input type="checkbox" ${i<2?'checked':''}>${x}</label>`).join('')}<div class="formgrid">${field('Birthday (optional)','birthday','date')}${field('Special day (optional)','special','date')}</div><div class="modalfoot">${btn('Save preferences',"$('#modal').close();log('Family preferences saved for this session')",'primary')}</div>`)}
 pages.reports=()=>head('Reports & insights','Make the next decision clearer.','Filter by programme, batch, coach and reporting period.',btn('Print / save PDF',"window.print()")+btn('Export CSV',"exportCSV('students')",'primary'))+`<div class="toolbar"><select aria-label="Report programme">${options(['All programmes',"Children’s gymnastics",'Adult gymnastics','Calisthenics'])}</select><select aria-label="Report period">${options(['October 2026','September 2026'])}</select>${btn('Apply filters',"toast('Report view selected.')")}</div>`+stats([['Admissions','18','This month'],['Collection rate','85.7%','₹2,88,000 / ₹3,36,000'],['Average attendance','87.5%','This week'],['Enquiry conversion','30%','18 / 60 in same cohort']])+`<div class="grid equal">${card('Attendance by programme',`<div class="bars">${[['Children’s gymnastics',90],['Adult gymnastics',84],['Calisthenics',88],['Personal training',95]].map(([l,v])=>`<div class="barrow"><span>${l}</span><div class="track"><div class="fill" style="width:${v}%"></div></div><span>${v}%</span></div>`).join('')}</div>`)}${card('Available report views',table(['Report','Includes'],[['Student & batch','Attendance, capacity, waitlist'],['Coach','Working hours, leave, workload'],['Fees','Collections, dues, refunds, renewals'],['Progress','Skills by level and coach'],['Engagement','Lead conversion, reminder outcomes, campaign signals']]))}</div>`;
 pages.integrations=()=>head('Integrations','A connected system, when you’re ready.','Review each connection’s purpose, data ownership and fallback.')+`<div class="grid equal">${[['WhatsApp Business API','Templates, reminders, campaign activity and replies','Dedicated number, permission and approved templates required.'],['Payment gateway','Payment links, verified transaction events and receipts','Choose provider and confirm refund and tax workflows.'],['Website & forms','New enquiries, trial requests and source attribution','Map consent and source fields into the student journey.'],['Future tools','Extension points for additional branches and tools','Define master record ownership and matching rules.']].map(([n,b,d])=>card(n,`${badge('Not connected')}<p>${b}</p><p>${d}</p>${btn('View data mapping',`mapping('${n}')`,'small')}`)).join('')}</div>`;
@@ -670,9 +690,379 @@ const oldEngageBody=engageBody;
 function channelCard(ch,total,label,details){return `<section class="channel-card ${ch.toLowerCase()}"><div class="channel-top">${channelIcon(ch)}<b>${ch==='Call'?'Calls & follow-ups':ch}</b><span class="channel-tag">${ch==='Call'?'Staff managed':'Channel workspace'}</span></div><div class="channel-number">${total}<span>${label}</span></div><div class="channel-detail">${details}</div><button class="channel-open" onclick="tab='Inbox';channelFilter='${ch}';renderContent()">${ch==='Call'?'View call queue':'Open conversations'}</button></section>`}
 let channelFilter='All channels';
 pages.engagement=()=>head('OUTREACH · CONVERSATIONS · RETENTION','Engagement hub','Every enquiry has a next step. Every family stays connected.',btn('Create campaign',"campaignForm()",'primary'))+`<div class="engagement-banner"><div><span class="banner-kicker">TODAY’S PRIORITIES</span><h2>7 conversations need your team.</h2><p>3 new enquiries · 2 parent requests · 2 callbacks</p></div><div class="team-stack"><span>AS</span><span>MK</span><span>RK</span><div><b>Front desk & coaches</b><small>One shared follow-up queue</small></div></div>${btn('Review queue',"tab='Inbox';channelFilter='All channels';renderContent()",'lime')}</div><div class="channel-grid">${channelCard('WhatsApp','3','open conversations','Renewals, session updates & parent support')}${channelCard('Instagram','2','new enquiries','Reels, direct messages & programme interest')}${channelCard('Call','2','callbacks due','Assigned owners & scheduled follow-ups')}</div><div class="engage-summary"><span><b>84</b> student records</span><span><b>12</b> renewals approaching</span><span><b>4</b> birthdays this month</span><span><b>${journeys.filter(j=>j[4]).length}</b> configured journeys</span><a href="#reports">View centre reports</a></div><div class="tabs rich-tabs">${['Overview','Inbox','Journeys','Audience segments','Campaigns','Referrals'].map(x=>btn(x,`tab='${x}';renderContent()`,(tab||'Overview')===x?'selected':'')).join('')}</div>`+engageBody();
-engageBody=function(){if(tab==='Inbox')return card('Shared conversation queue',`<div class="toolbar"><select aria-label="Conversation channel" onchange="channelFilter=this.value;renderContent()">${options(['All channels','WhatsApp','Instagram','Call'],channelFilter)}</select><span class="muted">${conversations.filter(c=>channelFilter==='All channels'||c.channel===channelFilter).length} open conversations</span></div>${conversationTable(conversations.filter(c=>channelFilter==='All channels'||c.channel===channelFilter))}`);if(tab==='Campaigns')return card('Campaign performance',`<p>Separate message activity from enrolment outcomes. Review replies before scheduling the next touchpoint.</p>${table(['Campaign','Channel / audience','Attempted','Delivered','Replies','Status'],campaignRows.map(r=>[r[0],r[1]+'<small>'+r[2]+'</small>',r[3],r[4],r[5],badge(r[6])]))}`);if(tab==='Journeys')return `<div class="grid equal">${journeys.map((j,i)=>`<section class="card journey-rich"><div class="cardhead"><div class="journey-icon">${channelIcon(i===6?'Instagram':'WhatsApp')}</div>${badge(j[4]?'Enabled':'Paused')}</div><h2>${j[0]}</h2><p>${j[3]} · ${j[1]}</p><div class="journey-steps">${j[2].split(' → ').map((x,k)=>`<div><span>${k+1}</span>${x}</div>`).join('')}</div><div class="journey-bottom"><span>Owner: ${i%2?'Front desk':'Assigned coach'}</span>${btn('Manage journey',`journey(${i})`,'small')}</div></section>`).join('')}</div>`;if(tab&&tab!=='Overview')return oldEngageBody();return `<div class="grid engagement-layout">${card('Conversations to pick up',conversationTable(conversations.slice(0,4)),btn('View all 7',"tab='Inbox';renderContent()",'small'))}${card('Team activity',`<div class="activity-list"><div><i class="wa-dot"></i><small>14:18 · Instagram</small><b>Priya asked about a beginner trial</b><p>Assigned to Ananya for a suitable Saturday slot.</p></div><div><i class="purple-dot"></i><small>13:36 · WhatsApp</small><b>Sneha requested a renewal link</b><p>Kavitha to verify the October package.</p></div><div><i class="blue-dot"></i><small>12:48 · Call</small><b>Nikhil requested an evening callback</b><p>Rohan · Today at 18:30.</p></div><div><i class="orange-dot"></i><small>11:15 · Attendance</small><b>Reyansh returns next Monday</b><p>Confirm return date and regular batch.</p></div></div>`)}</div><div class="grid equal">${card('Audience by next action',`<div class="audience-row"><span class="audience-glyph">01</span><div><b>Trial follow-ups</b><p>Attended a session, not yet enrolled</p></div><b>12</b></div><div class="audience-row"><span class="audience-glyph">02</span><div><b>Renewals approaching</b><p>Plan expires within seven days</p></div><b>12</b></div><div class="audience-row"><span class="audience-glyph">03</span><div><b>Attendance check-ins</b><p>Three consecutive sessions missed</p></div><b>6</b></div>${btn('Explore segments',"tab='Audience segments';renderContent()",'small')}`)}${card('Upcoming touchpoints',`<div class="schedule"><span class="date-chip">02<small>OCT</small></span><div><b>Rahul’s first calisthenics session</b><p>18:00 · Confirm what to bring and arrival time.</p>${badge('Trial confirmation')}</div></div><div class="schedule"><span class="date-chip">03<small>OCT</small></span><div><b>Saturday beginner enquiries</b><p>Check available seats before confirming trial slots.</p>${badge('Front desk follow-up')}</div></div><div class="schedule"><span class="date-chip">08<small>OCT</small></span><div><b>Basic 1 progress reviews</b><p>Coach sign-off before sharing updates with parents.</p>${badge('Progress milestone')}</div></div>`)}</div>`};
+engageBody=function(){if(tab==='Referrals')return referralsCentre();if(tab==='Inbox')return card('Shared conversation queue',`<div class="toolbar"><select aria-label="Conversation channel" onchange="channelFilter=this.value;renderContent()">${options(['All channels','WhatsApp','Instagram','Call'],channelFilter)}</select><span class="muted">${conversations.filter(c=>channelFilter==='All channels'||c.channel===channelFilter).length} open conversations</span></div>${conversationTable(conversations.filter(c=>channelFilter==='All channels'||c.channel===channelFilter))}`);if(tab==='Campaigns')return card('Campaign performance',`<p>Separate message activity from enrolment outcomes. Review replies before scheduling the next touchpoint.</p>${table(['Campaign','Channel / audience','Attempted','Delivered','Replies','Status'],campaignRows.map(r=>[r[0],r[1]+'<small>'+r[2]+'</small>',r[3],r[4],r[5],badge(r[6])]))}`);if(tab==='Journeys')return `<div class="grid equal">${journeys.map((j,i)=>`<section class="card journey-rich"><div class="cardhead"><div class="journey-icon">${channelIcon(i===6?'Instagram':'WhatsApp')}</div>${badge(j[4]?'Enabled':'Paused')}</div><h2>${j[0]}</h2><p>${j[3]} · ${j[1]}</p><div class="journey-steps">${j[2].split(' → ').map((x,k)=>`<div><span>${k+1}</span>${x}</div>`).join('')}</div><div class="journey-bottom"><span>Owner: ${i%2?'Front desk':'Assigned coach'}</span>${btn('Manage journey',`journey(${i})`,'small')}</div></section>`).join('')}</div>`;if(tab&&tab!=='Overview')return oldEngageBody();return `<div class="grid engagement-layout">${card('Conversations to pick up',conversationTable(conversations.slice(0,4)),btn('View all 7',"tab='Inbox';renderContent()",'small'))}${card('Team activity',`<div class="activity-list"><div><i class="wa-dot"></i><small>14:18 · Instagram</small><b>Priya asked about a beginner trial</b><p>Assigned to Ananya for a suitable Saturday slot.</p></div><div><i class="purple-dot"></i><small>13:36 · WhatsApp</small><b>Sneha requested a renewal link</b><p>Kavitha to verify the October package.</p></div><div><i class="blue-dot"></i><small>12:48 · Call</small><b>Nikhil requested an evening callback</b><p>Rohan · Today at 18:30.</p></div><div><i class="orange-dot"></i><small>11:15 · Attendance</small><b>Reyansh returns next Monday</b><p>Confirm return date and regular batch.</p></div></div>`)}</div><div class="grid equal">${card('Audience by next action',`<div class="audience-row"><span class="audience-glyph">01</span><div><b>Trial follow-ups</b><p>Attended a session, not yet enrolled</p></div><b>12</b></div><div class="audience-row"><span class="audience-glyph">02</span><div><b>Renewals approaching</b><p>Plan expires within seven days</p></div><b>12</b></div><div class="audience-row"><span class="audience-glyph">03</span><div><b>Attendance check-ins</b><p>Three consecutive sessions missed</p></div><b>6</b></div>${btn('Explore segments',"tab='Audience segments';renderContent()",'small')}`)}${card('Upcoming touchpoints',`<div class="schedule"><span class="date-chip">02<small>OCT</small></span><div><b>Rahul’s first calisthenics session</b><p>18:00 · Confirm what to bring and arrival time.</p>${badge('Trial confirmation')}</div></div><div class="schedule"><span class="date-chip">03<small>OCT</small></span><div><b>Saturday beginner enquiries</b><p>Check available seats before confirming trial slots.</p>${badge('Front desk follow-up')}</div></div><div class="schedule"><span class="date-chip">08<small>OCT</small></span><div><b>Basic 1 progress reviews</b><p>Coach sign-off before sharing updates with parents.</p>${badge('Progress milestone')}</div></div>`)}</div>`};
 function conversationTable(list){return table(['Family / enquiry','Latest message','Owner / next step',''],list.map(c=>[`${person({name:c.name,id:c.child})}<div class="channel-inline">${channelIcon(c.channel)}${c.channel} · ${c.time}</div>`,`<b>${c.topic}</b><small class="message-excerpt">${esc(c.message)}</small>`,`${badge(c.state)}<small>${c.owner}</small>`,btn('Open',`openConversation(${conversations.indexOf(c)})`,'small')]))}
 function openConversation(i){let c=conversations[i];modal(c.name,`<div class="conversation-meta">${channelIcon(c.channel)}<div><b>${c.channel} · ${c.topic}</b><p>${c.child} · ${c.source}</p></div></div><div class="chat-date">TODAY · ${c.time}</div><div class="chat-bubble">${esc(c.message)}</div><div class="next-action"><b>Next action</b><p>${c.next}</p><small>${c.owner}</small></div><label>Response<textarea id="responseDraft" rows="3" style="width:100%;margin-top:8px" placeholder="Write a response for the family…"></textarea></label><div class="modalfoot">${btn('Save response draft',"log('Response draft retained for this session')")}${btn('Review channel setup',"$('#modal').close();location.hash='integrations'",'primary')}</div>`)}
+
+/* Demo rewards ledger: one whole point is one rupee of invoice credit. */
+const rewardsKey = 'one-dream-rewards-v1';
+const monthlyCharge = 4000;
+const sampleFamilyStudent = 'OD-1001';
+let familyStudentId = sampleFamilyStudent;
+const programmeOptions = ["Children’s gymnastics",'Adult gymnastics','Calisthenics','Personal training','ADHD-focused development','Fitness / weight loss'];
+const leadSources = ['Website','WhatsApp','Instagram','Walk-in','Call','Referral','Campaign'];
+const feeStatuses = ['Paid','Partial','Overdue','Refunded','Waived'];
+const emptyRewards = () => ({leadRecords:{},enrolled:{},entries:[],payments:{}});
+const seedLeads = leads.map((lead,index) => ({...lead, id:'sample-'+(index+1)}));
+const initialFee = new Map(students.map(student => [student.id,student.fee]));
+let rewards = emptyRewards();
+
+function readRewards() {
+  const raw = localStorage.getItem(rewardsKey);
+  if (!raw) return emptyRewards();
+  const saved = JSON.parse(raw);
+  if (!saved || !saved.leadRecords || !saved.enrolled || !Array.isArray(saved.entries) || !saved.payments) {
+    throw new Error('The saved rewards ledger could not be opened.');
+  }
+  return saved;
+}
+
+function projectRewards(saved) {
+  const records = saved.leadRecords;
+  const sessionContacts = new Map(leads.filter(lead=>lead.phone || lead.permission)
+    .map(({id,phone,permission})=>[id,{phone,permission}]));
+  const baseIds = new Set(seedLeads.map(lead => lead.id));
+  leads = [...Object.values(records).filter(lead => !baseIds.has(lead.id)).reverse(),
+    ...seedLeads.map(lead => records[lead.id] || lead)].map(lead=>({...lead,...sessionContacts.get(lead.id)}));
+  for (const entry of Object.values(saved.enrolled)) {
+    if (!students.some(student => student.id === entry.id)) students.unshift({...entry});
+  }
+  for (const student of students) student.fee = invoiceTotals(student.id,saved).status;
+  rewards = saved;
+}
+
+try { projectRewards(readRewards()); }
+catch { projectRewards(emptyRewards()); }
+
+window.addEventListener('storage',event => {
+  if (event.key !== rewardsKey) return;
+  try {
+    projectRewards(readRewards());
+    if (!$('#modal').open) renderContent();
+  } catch { /* Keep the last readable view. */ }
+});
+
+function rewardsStaff() { return role === 'Admin' || role === 'Front desk'; }
+function studentById(id) { return students.find(student => student.id === id); }
+function pointNumber(value) { return Number(value).toLocaleString('en-IN'); }
+function rupees(value) { return '₹'+pointNumber(value); }
+function safePoints(value, optional=false) {
+  const text = String(value ?? '').trim();
+  if (optional && !text) return 0;
+  const amount = Number(text);
+  if (!/^\d+$/.test(text) || !Number.isSafeInteger(amount) || amount < 1) {
+    throw new Error('Enter a positive whole number of points.');
+  }
+  return amount;
+}
+function pointsBalance(id,state=rewards) {
+  return state.entries.reduce((balance,entry) => entry.studentId === id ?
+    balance+(entry.kind === 'award' ? entry.points : -entry.points) : balance,0);
+}
+function referralFor(id,state=rewards) {
+  return state.entries.find(entry=>entry.kind === 'award' && entry.referredId === id);
+}
+function feeInvoiceId(id) { return 'INV-2026-10-'+id; }
+function invoiceTotals(id,state=rewards) {
+  const status = state.payments[id] || initialFee.get(id) || 'Overdue';
+  const invoiceId = feeInvoiceId(id);
+  const discount = state.entries.reduce((sum,entry) => entry.kind==='redeem' && entry.invoiceId===invoiceId ? sum+entry.points : sum,0);
+  const total = monthlyCharge-discount;
+  const paid = status==='Paid' ? total : status==='Partial' ? Math.min(2000,total) : 0;
+  const outstanding = ['Waived','Refunded'].includes(status) ? 0 : Math.max(0,total-paid);
+  return {discount,total,paid,outstanding,status:outstanding===0 && !['Waived','Refunded'].includes(status) ? 'Paid' : status};
+}
+
+function awardReferral(state,studentId,referredId,points) {
+  const referrer = studentById(studentId) || state.enrolled[studentId];
+  const referred = studentById(referredId) || state.enrolled[referredId];
+  if (!referrer || !referred) throw new Error('Choose the referring student and the enrolled student.');
+  if (studentId === referredId) throw new Error('A student cannot refer themselves.');
+  if (referralFor(referredId,state)) throw new Error('Points have already been awarded for this enrolment.');
+  if (!Number.isSafeInteger(pointsBalance(studentId,state)+points)) throw new Error('Enter a smaller points amount.');
+  state.entries.push({kind:'award',studentId,referredId,points,date:new Date().toISOString()});
+}
+
+const pendingRewardForms = new WeakSet();
+async function changeRewards(write,onSuccess,errorId='rewardsError') {
+  const formError = $('#'+errorId);
+  const form = formError?.closest('form');
+  if (form && pendingRewardForms.has(form)) return;
+  if (form) pendingRewardForms.add(form);
+  const button = form?.querySelector('button[type=submit]');
+  if (button) button.disabled=true;
+  const showError = message => {
+    if (formError?.isConnected) { formError.hidden=false; formError.textContent=message; }
+    else toast(message);
+  };
+  try {
+    const commit = () => {
+      if (!rewardsStaff()) throw new Error('Only Admin or Front desk can make this change.');
+      const state = readRewards();
+      const data = write(state);
+      try { localStorage.setItem(rewardsKey,JSON.stringify(state)); }
+      catch { throw new Error('This browser could not save the change. Nothing was recorded.'); }
+      projectRewards(state);
+      return data;
+    };
+    const result = navigator.locks ? await navigator.locks.request(rewardsKey,commit) : commit();
+    onSuccess(result);
+  } catch(error) { showError(error.message || 'The change could not be saved.'); }
+  finally {
+    if (form) pendingRewardForms.delete(form);
+    if (button?.isConnected) button.disabled=false;
+  }
+}
+
+function staffStudentOptions(selected='',excluded='') {
+  return '<option value="">Select a student</option>'+students.filter(student=>student.id!==excluded)
+    .slice().sort((a,b)=>a.name.localeCompare(b.name) || a.id.localeCompare(b.id))
+    .map(student=>`<option value="${esc(student.id)}" ${student.id===selected?'selected':''}>${esc(student.name)} · ${esc(student.id)}</option>`).join('');
+}
+function rewardsError() { return '<p id="rewardsError" class="reward-error" role="alert" hidden></p>'; }
+function rewardsForm(title,body,action,label) {
+  modal(title,`<form onsubmit="${action}"><div class="formgrid">${body}</div>${rewardsError()}
+    <div class="modalfoot"><button type="button" onclick="$('#modal').close()">Cancel</button><button class="primary" type="submit">${label}</button></div></form>`);
+}
+function finishRewards(message) { $('#modal').close(); log(message); renderContent(); }
+
+function newLead() {
+  rewardsForm('New enquiry',field('Parent / student name','name')+select('Source','source',leadSources)+
+    select('Programme','programme',programmeOptions)+field('Preferred trial date','date','date')+
+    field('Phone number','phone','tel')+select('Communication permission','permission',['Operational updates only','Operational + marketing','Not recorded'])+
+    `<label class="wide">Referred by (optional)<select name="referrer">${staffStudentOptions()}</select></label>`,
+    'saveNewEnquiry(event)','Save enquiry');
+}
+function saveNewEnquiry(event) {
+  event.preventDefault();
+  const data = Object.fromEntries(new FormData(event.currentTarget));
+  changeRewards(state=>{
+    const name=data.name.trim();
+    if (!name) throw new Error('Enter the parent or student name.');
+    const id='lead-'+crypto.randomUUID();
+    if (data.referrer && !studentById(data.referrer)) throw new Error('Choose a listed referring student.');
+    // Retain the referral workflow fields on this device, not contact details.
+    state.leadRecords[id]={id,name,source:data.referrer?'Referral':data.source,programme:data.programme,date:data.date,status:'New',referrer:data.referrer};
+    return {id,phone:data.phone,permission:data.permission};
+  },({id,phone,permission})=>{
+    Object.assign(leads.find(lead=>lead.id===id),{phone,permission});
+    finishRewards('Enquiry saved on this device.');
+  });
+}
+
+function leadDetail(index) {
+  const lead = leads[index];
+  if (!lead) return;
+  const award = lead.studentId && referralFor(lead.studentId);
+  const referrer = studentById(award?.studentId || lead.referrer);
+  const enrolLink = !lead.studentId && rewardsStaff() ?
+    `<button type="button" class="lime" onclick="continueLeadEnrolment('${lead.id}')">Enrol student</button>` : '';
+  const pointsMessage = award ? `${pointNumber(award.points)} points awarded to ${referrer?.name || award.studentId}.` :
+    lead.studentId ? 'Award points now or later from the referring student’s profile.' : 'Complete enrolment to award points. You can also award them later.';
+  modal('Enquiry · '+lead.name,`<p>${esc(lead.programme)} · ${esc(lead.source)}</p><form onsubmit="saveLeadDetails(event,'${lead.id}')"><div class="formgrid">
+    <label>Outcome<select name="status">${options(admissionStages,lead.status)}</select></label>
+    <label>Trial slot<input name="date" value="${esc(lead.date)}"></label>
+    <label>Referred by<select name="referrer" ${award?'disabled':''}>${staffStudentOptions(referrer?.id,lead.studentId)}</select></label>
+    ${lead.studentId && !award ? '<label>Points to award (optional)<input name="points" type="number" min="1" step="1" inputmode="numeric"></label>' : ''}
+    </div><p class="reward-hint">${esc(pointsMessage)}</p>${rewardsError()}
+    <div class="modalfoot">${enrolLink}<button type="submit" class="primary">Save outcome</button></div></form>`);
+}
+
+function saveLeadDetails(event,id) {
+  event.preventDefault();
+  const data = Object.fromEntries(new FormData(event.currentTarget));
+  changeRewards(state=>{
+    const lead = state.leadRecords[id] || seedLeads.find(record => record.id === id);
+    if (!lead) throw new Error('This enquiry could not be found.');
+    const award = lead.studentId && referralFor(lead.studentId,state);
+    const points = safePoints(data.points,true);
+    const referrer = award?.studentId || data.referrer || '';
+    if (referrer && (!studentById(referrer) || referrer===lead.studentId)) throw new Error('Choose a different referring student.');
+    if (points) {
+      if (!lead.studentId || data.status !== 'Enrolled') throw new Error('Points can only be awarded for a completed enrolment.');
+      awardReferral(state,referrer,lead.studentId,points);
+    }
+    state.leadRecords[id] = {...lead,status:data.status,date:data.date.trim(),referrer,source:referrer?'Referral':lead.source};
+    return points;
+  },points=>finishRewards(points ? pointNumber(points)+' referral points awarded.' : 'Enquiry updated.'));
+}
+
+function continueLeadEnrolment(id) {
+  const form = $('#modalbody form');
+  if (!form.reportValidity()) return;
+  const data = Object.fromEntries(new FormData(form));
+  newStudent(id,data.referrer,data.date);
+}
+function newStudent(leadId='',referrerId,trialSlot) {
+  const lead = leads.find(record=>record.id===leadId);
+  const suggestedName = lead?.name || '';
+  rewardsForm('Enrol a student',field('Student name','name','text',suggestedName)+
+    `<label>Programme<select name="programme">${options(programmeOptions,lead?.programme)}</select></label>`+
+    select('Level','level',levels)+select('Batch','batch',batches.map(batch=>batch.id))+
+    field('Date of birth','dob','date')+field('Guardian name','guardian')+
+    `<label>Referred by (optional)<select name="referrer">${staffStudentOptions(referrerId ?? lead?.referrer)}</select></label>
+    <label>Points to award (optional)<input type="number" min="1" step="1" inputmode="numeric" name="points"></label>
+    <p class="wide reward-hint">1 point = ₹1 off fees. Leave points blank to award them later.</p>
+    <input type="hidden" name="leadId" value="${esc(leadId)}"><input type="hidden" name="trialSlot" value="${esc(trialSlot ?? lead?.date ?? '')}">`,
+    'saveStudentEnrolment(event)','Complete enrolment');
+}
+function saveStudentEnrolment(event) {
+  event.preventDefault();
+  const data = Object.fromEntries(new FormData(event.currentTarget));
+  changeRewards(state=>{
+    const name=data.name.trim(), points=safePoints(data.points,true);
+    if (!name) throw new Error('Enter a student name.');
+    const lead = state.leadRecords[data.leadId] || seedLeads.find(record=>record.id===data.leadId);
+    if (data.leadId && (!lead || lead.studentId)) throw new Error('This enquiry already has an enrolment, or is unavailable.');
+    const batch=batches.find(record=>record.id===data.batch);
+    if (!batch) throw new Error('Choose a listed batch.');
+    const referrer = data.referrer;
+    if (referrer && !studentById(referrer)) throw new Error('Choose a listed referring student.');
+    if (points && !referrer) throw new Error('Choose a referring student before awarding points.');
+    const biggestId=Math.max(1000,...students.map(student=>Number(student.id.split('-')[1])),...Object.keys(state.enrolled).map(id=>Number(id.split('-')[1])));
+    const id='OD-'+(biggestId+1);
+    const birth=new Date(data.dob+'T00:00:00'), now=new Date();
+    const age=now.getFullYear()-birth.getFullYear()-((now.getMonth()<birth.getMonth() || (now.getMonth()===birth.getMonth()&&now.getDate()<birth.getDate()))?1:0);
+    if (!Number.isInteger(age) || age<0 || age>120) throw new Error('Enter a valid date of birth.');
+    state.enrolled[id]={id,name,programme:data.programme,level:data.level,batch:batch.id,coach:batch.coach,age,status:'Active',fee:'Overdue',attendance:'Present',progress:0,consent:false,referredBy:referrer};
+    if (lead) state.leadRecords[lead.id]={...lead,studentId:id,status:'Enrolled',date:data.trialSlot,referrer,source:referrer?'Referral':lead.source};
+    if (points) awardReferral(state,referrer,id,points);
+    return {id,points};
+  },({id,points})=>{
+    studentById(id).guardian=data.guardian;
+    finishRewards(points ? 'Enrolment completed. '+pointNumber(points)+' points awarded.' : 'Enrolment completed.');
+  });
+}
+
+function awardLater(studentId,referredId='') {
+  const student=studentById(studentId);
+  if (!student || !rewardsStaff()) return;
+  rewardsForm('Award referral points',`<p class="wide">Award points to <b>${esc(student.name)}</b> after the referred student enrols.</p>
+    <label>Referred student<select name="referred" required>${staffStudentOptions(referredId,studentId)}</select></label>
+    <label>Points<input name="points" required type="number" min="1" step="1" inputmode="numeric"></label>`,
+    `saveLaterAward(event,'${studentId}')`,'Award points');
+}
+function saveLaterAward(event,studentId) {
+  event.preventDefault();
+  const data=Object.fromEntries(new FormData(event.currentTarget));
+  changeRewards(state=>{
+    const points=safePoints(data.points);
+    awardReferral(state,studentId,data.referred,points);
+    return points;
+  },points=>{
+    profile(studentId);
+    profileTab(studentId,'Points');
+    log(pointNumber(points)+' referral points awarded.');
+    renderContent();
+  });
+}
+
+function pointsSummary(studentId) {
+  const balance=pointsBalance(studentId);
+  return `<div class="points-summary"><div><span>One Dream Points</span><strong>${pointNumber(balance)} pts</strong></div><div><b>${rupees(balance)} in fee discounts</b><small>1 point = ₹1 off fees</small></div></div>`;
+}
+function rewardHistory(studentId,privateView=false) {
+  const history=rewards.entries.filter(entry=>entry.studentId===studentId).slice().reverse();
+  if (!history.length) return '<p class="reward-hint">No points activity yet.</p>';
+  return table(['Activity','Date','Points'],history.map(entry=>{
+    const label=entry.kind==='award' ? (privateView ? 'Referral reward' : 'Referral · '+(studentById(entry.referredId)?.name || entry.referredId)) : 'Fee discount · '+entry.invoiceId;
+    return [esc(label),esc(new Date(entry.date).toLocaleDateString('en-IN')), (entry.kind==='award'?'+':'−')+pointNumber(entry.points)];
+  }));
+}
+function referralOrigin(id) {
+  const awarded=referralFor(id);
+  const linked=Object.values(rewards.leadRecords).find(lead=>lead.studentId===id);
+  const referrer=studentById(awarded?.studentId || linked?.referrer || rewards.enrolled[id]?.referredBy);
+  if (!referrer) return '';
+  return `<div class="reward-section"><h3>Referred by ${esc(referrer.name)}</h3>${awarded ?
+    `<p>${pointNumber(awarded.points)} points awarded.</p>` :
+    `<p>Referral award pending.</p>${rewardsStaff() ? btn('Award their referral points',`awardLater('${referrer.id}','${id}')`,'small') : ''}`}</div>`;
+}
+function familyPoints() {
+  modal('One Dream Points',pointsSummary(familyStudentId)+rewardHistory(familyStudentId,true));
+}
+function familyPortal() {
+  const student=studentById(familyStudentId) || studentById(sampleFamilyStudent);
+  const id=student.id;
+  const batch=batches.find(item=>item.id===student.batch);
+  const sample=id===sampleFamilyStudent;
+  const who=student.name.split(' ')[0];
+  return trainingHero('STUDENT & FAMILY PORTAL',esc(who.toLocaleUpperCase('en-IN'))+'’S','TRAINING.',
+    'Review training progress, fee balances and referral rewards.',btn('Ask the front desk',"replyPreview('Parent request')",'primary'))+
+    `<div class="toolbar family-preview"><label>Demo student <select id="familyStudent" onchange="familyStudentId=this.value;renderContent();$('#familyStudent').focus()">${staffStudentOptions(id).replace('<option value="">Select a student</option>','')}</select></label></div>`+
+    stats([['Training batch',esc(student.batch),esc(student.level)],['Session time',esc(batch?.time || '—'),esc(batch?.days || 'Check timetable')],
+      ['Skill progress',student.progress+'%','Assigned curriculum'],['Fee balance',rupees(invoiceTotals(id).outstanding),'October plan']])+
+    card('One Dream Points',pointsSummary(id),btn('View points history',"familyPoints()",'small'))+
+    `<div class="grid equal">
+    ${card('Training progress',person(student)+`<div class="progress"><i style="width:${student.progress}%"></i></div><p>${student.progress}% of assigned skills achieved</p>`+
+    (sample?table(['Recent milestone','Coach feedback'],[['Pencil hold','Achieved · good form'],['Back bend','Practising · keep building control']]):'')+btn('Print progress report',"window.print()"))}
+    ${card('Session schedule',batch?`<div class="schedule"><span class="time">${esc(batch.time)}</span><div><b>${esc(batch.level)} · ${esc(batch.id)}</b><p>${esc(batch.days)} · Coach ${esc(batch.coach)}</p></div></div>`:'<p>No scheduled batch.</p>')}
+    ${card('Fees & receipts',`<h3>${rupees(invoiceTotals(id).total)}</h3>${badge(invoiceTotals(id).status)}<p>October monthly package<br>Next renewal: 01 November 2026</p>${btn('View invoice',`invoice('${id}',true)`)}`)}
+    ${card('Private media & preferences',`<div class="media-thumb">▣</div><p>Approved progress media will appear here.</p>${btn('Communication preferences',"parentPrefs()")}`)}
+    </div>`;
+}
+function referralsCentre() {
+  const awards=rewards.entries.filter(entry=>entry.kind==='award').slice().reverse();
+  return card('One Dream referral rewards',`<p>Award points when a referred student enrols, or add them later from the referring student’s profile. Each point reduces eligible fees by ₹1.</p>
+    <div class="actions"><a href="#admissions" class="card-action">Open Admissions</a><a href="#students" class="card-action">Find a student</a></div>
+    ${awards.length?table(['Awarded to','Referred student','Points','Date'], awards.map(entry=>[
+      esc(studentById(entry.studentId)?.name || entry.studentId),esc(studentById(entry.referredId)?.name || entry.referredId),pointNumber(entry.points),esc(new Date(entry.date).toLocaleDateString('en-IN'))
+    ])):'<p class="reward-hint">No referral awards recorded yet.</p>'}`);
+}
+
+function invoice(id, readOnly=false) {
+  const student=studentById(id);
+  if (!student) return;
+  const amounts=invoiceTotals(id);
+  const balance=pointsBalance(id);
+  const max=Math.min(balance,amounts.outstanding);
+  const rows=[['Monthly gymnastics',rupees(monthlyCharge)],['Admission fee','₹0'],['GST (not configured)','₹0'],
+    ...(amounts.discount?[['One Dream Points discount','−'+rupees(amounts.discount)]]:[]),
+    ['Invoice total',rupees(amounts.total)],['Payment recorded',rupees(amounts.paid)],['Outstanding',rupees(amounts.outstanding)]];
+  const staffControls=rewardsStaff() && !readOnly ? `<form class="reward-section" onsubmit="redeemInvoicePoints(event,'${id}')">
+    <h3>Use points on this invoice</h3><p>${pointNumber(balance)} points available. Maximum usable here: ${pointNumber(max)} points.</p>
+    ${max>0?`<div class="formgrid"><label>Points to redeem<input name="points" required type="number" inputmode="numeric" step="1" min="1" max="${max}"></label></div><div class="modalfoot"><button class="primary" type="submit">Apply discount</button></div>`:''}
+    ${rewardsError()}</form>
+    <form class="reward-section" onsubmit="saveInvoiceState(event,'${id}')"><div class="formgrid"><label>Update payment status
+    <select name="status">${options(feeStatuses,amounts.status)}</select></label></div><p id="invoiceError" class="reward-error" role="alert" hidden></p>
+    <div class="modalfoot"><button type="submit">Record status</button></div></form>` : '';
+  modal('Invoice · '+feeInvoiceId(id),`<div class="splitdetails"><div><h3>${esc(student.name)}</h3><p>${esc(id)} · ${badge(amounts.status)}</p></div>
+    <div><h3>October 2026</h3><p>Due 01 Oct · Renews 01 Nov</p></div></div>${table(['Item','Amount'],rows)}${staffControls}
+    <div class="modalfoot">${btn('Print invoice',"window.print()")}${rewardsStaff()&&!readOnly?btn('Payment link',"toast('Connect a payment gateway to create payment links.')"):''}</div>`);
+}
+function redeemInvoicePoints(event,id) {
+  event.preventDefault();
+  const data=new FormData(event.currentTarget);
+  changeRewards(state=>{
+    const points=safePoints(data.get('points'));
+    const balance=pointsBalance(id,state);
+    const amounts=invoiceTotals(id,state);
+    if (points>balance) throw new Error('This student does not have enough points.');
+    if (points>amounts.outstanding) throw new Error('Discount cannot exceed the outstanding fee.');
+    state.entries.push({kind:'redeem',studentId:id,invoiceId:feeInvoiceId(id),points,date:new Date().toISOString()});
+    return points;
+  },points=>{invoice(id);log(rupees(points)+' discount applied.');renderContent();});
+}
+function saveInvoiceState(event,id) {
+  event.preventDefault();
+  const status=new FormData(event.currentTarget).get('status');
+  changeRewards(state=>{
+    if (!feeStatuses.includes(status)) throw new Error('Choose a valid payment status.');
+    state.payments[id]=status;
+  },()=>{invoice(id);log('Payment status recorded.');renderContent();},'invoiceError');
+}
+
+let ledgerLimit=24;
+function feeLedgerRows() {
+  const matched=visibleStudents();
+  if (filter.trim()) return matched;
+  if (tab==='Renewals') return matched.slice(0,12);
+  return matched.slice(0,ledgerLimit);
+}
+function feeLedgerMore() {
+  return !filter.trim() && tab!=='Renewals' && feeLedgerRows().length<visibleStudents().length ?
+    '<div class="modalfoot">'+btn('Show more students',"ledgerLimit+=24;renderContent()")+'</div>' : '';
+}
 
 const centreOverview = pages.overview;
 pages.overview = () => {
