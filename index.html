@@ -96,7 +96,65 @@
   .tablewrap button { padding: 10px 14px; }
 }
 
-</style></head><body><aside id="sidebar"></aside><button class="nav-shade" aria-label="Close navigation" onclick="toggleNavigation(false)"></button><div class="shell"><header><button class="mobile" onclick="toggleNavigation()" aria-controls="sidebar" aria-expanded="false" aria-label="Toggle navigation">☰</button><div class="crumb">ONE DREAM <span>/ Centre workspace</span></div><div class="header-right"><span class="centre-label">Main centre</span><select id="role" aria-label="Workspace role"><option>Admin</option><option>Front desk</option><option>Coach</option><option>Parent</option></select><div class="avatar">OD</div></div></header><main id="app"></main></div><dialog id="modal"><button class="close" onclick="document.getElementById('modal').close()" aria-label="Close dialog">×</button><div id="modalbody"></div></dialog><div id="toast" role="status"></div><script>
+
+/* Mobile layouts keep record actions next to their labels. */
+.cell-label { display: none; }
+.tablewrap:focus-visible,
+.tabs:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
+
+@media (max-width: 900px) {
+  #sidebar { width: min(272px, 88vw); visibility: hidden; overscroll-behavior: contain; }
+  .nav-open #sidebar { visibility: visible; }
+  .nav-open { overscroll-behavior: none; }
+  .toolbar > * { min-width: 0; max-width: 100%; }
+  .nav-open .nav-shade { cursor: default; }
+}
+
+@media (max-width: 600px) {
+  .pagehead .actions > button { flex: 1 1 auto; }
+  .formgrid { gap: 12px; }
+  .formgrid > *, .formgrid input, .formgrid select, .formgrid textarea { min-width: 0; width: 100%; }
+  dialog { overflow-y: auto; padding-top: 48px; max-height: min(90vh, calc(100dvh - 24px)); }
+  dialog .close { top: 4px; right: 8px; min-width: 44px; }
+  .audience-row, .conversation-meta { flex-wrap: wrap; }
+  .chart { gap: 6px; }
+  .chart span, .chart b { font-size: 10px; }
+
+  .stack-table table, .stack-table tbody, .stack-table tr { display: block; min-width: 0; }
+  .stack-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .stack-table tbody tr {
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 4px 10px;
+    margin-bottom: 10px;
+  }
+  .stack-table tbody tr:last-child { margin-bottom: 0; }
+  .stack-table tbody td {
+    display: grid;
+    grid-template-columns: minmax(76px, 34%) minmax(0, 1fr);
+    gap: 10px;
+    align-items: center;
+    white-space: normal;
+    padding: 8px 0;
+    overflow-wrap: anywhere;
+    border-bottom: 0;
+  }
+  .stack-table tbody td + td { border-top: 1px solid var(--line); }
+  .stack-table tbody td:first-child { font-weight: 700; }
+  .stack-table tbody td.empty { display: block; padding: 18px 0; }
+  .stack-table .cell-label { display: block; color: var(--muted); font-size: 12px; font-weight: 600; }
+  .stack-table .cell-value { min-width: 0; }
+  .stack-table .person > div, .stack-table .message-excerpt { min-width: 0; }
+  .stack-table .person small, .stack-table button { white-space: normal; }
+  .stack-table button, .stack-table select { min-width: 0; max-width: 100%; }
+}
+
+@media (max-width: 350px) {
+  .header-right select { max-width: 111px; padding-inline: 6px; }
+  .stats { grid-template-columns: minmax(0, 1fr); }
+}
+
+</style></head><body><aside id="sidebar"></aside><button class="nav-shade" tabindex="-1" aria-hidden="true" aria-label="Close navigation" onclick="toggleNavigation(false)"></button><div class="shell"><header><button class="mobile" onclick="toggleNavigation()" aria-controls="sidebar" aria-expanded="false" aria-label="Toggle navigation">☰</button><div class="crumb">ONE DREAM <span>/ Centre workspace</span></div><div class="header-right"><span class="centre-label">Main centre</span><select id="role" aria-label="Workspace role"><option>Admin</option><option>Front desk</option><option>Coach</option><option>Parent</option></select><div class="avatar">OD</div></div></header><main id="app"></main></div><dialog id="modal"><button class="close" onclick="document.getElementById('modal').close()" aria-label="Close dialog">×</button><div id="modalbody"></div></dialog><div id="toast" role="status"></div><script>
 const $=s=>document.querySelector(s), esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const levels=['Basic 1','Basic 2','Intermediate 1','Intermediate 2','Advanced 1','Advanced 2'];
 const names=['Aarav Rao','Anaya Mehta','Vihaan Shah','Ira Nair','Kabir Das','Myra Sen','Reyansh Jain','Siya Reddy','Arjun Patel','Diya Menon','Advik Kumar','Tara Iyer'];
@@ -111,7 +169,14 @@ function badge(t){return `<span class="badge ${/Overdue|Absent|Needs|Failed/.tes
 function person(s){return `<div class="person"><span class="letters">${esc(s.name.split(' ').map(x=>x[0]).slice(0,2).join(''))}</span><div><b>${esc(s.name)}</b><small>${esc(s.id||s.source||'Coach')}</small></div></div>`}
 function stat(a,b,c){return `<div class="stat"><span class="label">${a}</span><strong>${b}</strong><small>${c}</small></div>`}
 function stats(a){return `<div class="stats">${a.map(x=>stat(...x)).join('')}</div>`}
-function table(h,r){return `<div class="tablewrap"><table><thead><tr>${h.map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody>${r.length?r.map(x=>`<tr>${x.map(y=>`<td>${y}</td>`).join('')}</tr>`).join(''):`<tr><td colspan="${h.length}" class="empty">No matching records. Try another search.</td></tr>`}</tbody></table></div>`}
+function table(headers, rows) {
+  const stack = !['reports', 'settings'].includes(route);
+  const headings = headers.map(label => `<th scope="col" role="columnheader">${label}</th>`).join('');
+  const body = rows.length ? rows.map(row => `<tr role="row">${row.map((value, index) =>
+    `<td role="cell"><span class="cell-label" aria-hidden="true">${esc(headers[index])}</span><div class="cell-value">${value}</div></td>`
+  ).join('')}</tr>`).join('') : `<tr role="row"><td role="cell" colspan="${headers.length}" class="empty">No matching records. Try another search.</td></tr>`;
+  return `<div class="tablewrap${stack ? ' stack-table' : ''}"><table role="table"><thead role="rowgroup"><tr role="row">${headings}</tr></thead><tbody role="rowgroup">${body}</tbody></table></div>`;
+}
 function card(title,body,action=''){return `<section class="card"><div class="cardhead"><h2>${title}</h2>${action}</div>${body}</section>`}
 function head(k,title,desc,actions=''){return `<div class="pagehead"><div><div class="eyebrow">${k}</div><h1>${title}</h1><p>${desc}</p></div><div class="actions">${actions}</div></div>`}
 function btn(t,fn,cl=''){return `<button class="${cl}" onclick="${fn}">${t}</button>`}
@@ -125,8 +190,8 @@ function form(kind,title,fields){modal(title,`<form onsubmit="saveForm(event,'${
 function exportCSV(kind=route){let data=kind==='students'?students:kind==='admissions'?leads:kind==='attendance'?students.map(s=>({id:s.id,name:s.name,batch:s.batch,status:s.attendance})):kind==='fees'?students.map(s=>({id:s.id,name:s.name,status:s.fee,charge:4000})):batches;const keys=Object.keys(data[0]);let csv=[keys.join(','),...data.map(x=>keys.map(k=>'"'+String(x[k]).replaceAll('"','""')+'"').join(','))].join('\n');let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download=`one-dream-${kind}.csv`;a.click();URL.revokeObjectURL(a.href);toast('CSV downloaded')}
 function toolbar(placeholder,extra=''){return `<div class="toolbar"><input type="search" aria-label="${placeholder}" placeholder="${placeholder}" value="${esc(filter)}" oninput="filter=this.value;renderContent()">${extra}</div>`}
 function visibleStudents(){return students.filter(s=>(s.name+' '+s.id+' '+s.level+' '+s.batch).toLowerCase().includes(filter.toLowerCase()))}
-function sidebar(){let items=role==='Parent'?nav.filter(x=>x[0]==='parent'):role==='Coach'?nav.filter(x=>['overview','students','batches','attendance','skills','media','coaches'].includes(x[0])):role==='Front desk'?nav.filter(x=>!['settings','integrations'].includes(x[0])):nav;$('#sidebar').innerHTML=`<div class="brand"><div class="mark">D</div><div><strong>ONE DREAM</strong><small>MOVE · LEARN · GROW</small></div></div><div class="navlabel">CENTRE MANAGEMENT</div><nav>${items.map(([id,ic,t])=>`<a href="#${id}" class="${route===id?'active':''}"><span class="ico">${ic}</span>${t}</a>`).join('')}</nav><div class="sidefoot">Gymnastics & Calisthenics<br><br>Powered by <b>myPAL</b></div>`}
-function render(){route=location.hash.slice(1)||'overview';if(!nav.some(x=>x[0]===route))route='overview';sidebar();renderContent();document.body.classList.remove('nav-open')}
+function sidebar(){let items=role==='Parent'?nav.filter(x=>x[0]==='parent'):role==='Coach'?nav.filter(x=>['overview','students','batches','attendance','skills','media','coaches'].includes(x[0])):role==='Front desk'?nav.filter(x=>!['settings','integrations'].includes(x[0])):nav;$('#sidebar').innerHTML=`<div class="brand"><div class="mark">D</div><div><strong>ONE DREAM</strong><small>MOVE · LEARN · GROW</small></div></div><div class="navlabel">CENTRE MANAGEMENT</div><nav>${items.map(([id,ic,t])=>`<a href="#${id}" class="${route===id?'active':''}" ${route===id?'aria-current="page"':''}><span class="ico">${ic}</span>${t}</a>`).join('')}</nav><div class="sidefoot">Gymnastics & Calisthenics<br><br>Powered by <b>myPAL</b></div>`}
+function render(){route=location.hash.slice(1)||'overview';if(!nav.some(x=>x[0]===route))route='overview';sidebar();renderContent();syncNavigation(false)}
 function renderContent(){let focus=document.activeElement?.type==='search',pos=document.activeElement?.selectionStart;$('#app').innerHTML=pages[route]()+`<div class="footerline">One Dream · Gymnastics & Calisthenics Fitness</div>`;if(focus){let el=$('#app input[type=search]');el?.focus();el?.setSelectionRange(pos,pos)}}
 const pages={};
 pages.overview=()=>head('Thursday, 01 October 2026','A good day to make progress.','Your centre at a glance. Keep students moving and operations in sync.',btn('New enquiry',"newLead()",'primary'))+stats([['Active placements','84','Across 12 batches'],['Seat occupancy','87.5%','12 seats available'],['Attendance this week','87.5%','294 of 336 scheduled records'],['Outstanding fees','₹48,000','18 accounts to follow up']])+`<div class="grid">${card('Batch occupancy',`<div class="bars">${levels.map((l,i)=>`<div class="barrow"><span>${l}</span><div class="track"><div class="fill" style="width:${[100,93.75,87.5,81.25,87.5,75][i]}%"></div></div><span>${[16,15,14,13,14,12][i]} / 16</span></div>`).join('')}</div>`, '<span class="badge">This month</span>')}${card('Today’s classes',batches.slice(0,4).map(b=>`<div class="schedule"><span class="time">${b.time}</span><div><b>${b.level}</b><p>${b.coach} · ${b.id} · ${b.filled} students</p></div>${badge('Scheduled')}</div>`).join(''),'<a class="btnlink" href="#batches">Timetable</a>')}</div><div class="grid equal">${card('Your attention, where it matters',`<div class="schedule"><span class="letters">06</span><div><b>Trial no-shows to reconnect with</b><p>Offer a suitable slot and record the outcome.</p><a href="#admissions" class="btnlink">Review admissions</a></div></div><div class="schedule"><span class="letters">18</span><div><b>Partial or unpaid fee accounts</b><p>Verify payments before sending a reminder.</p><a href="#fees" class="btnlink">Review fee ledger</a></div></div><div class="schedule"><span class="letters">03</span><div><b>Skill assessments need a coach review</b><p>Celebrate progress with an approved parent update.</p><a href="#skills" class="btnlink">Open skill tracker</a></div></div>`)}${card('Admissions this month',`<div class="chart">${[['Enquiries',60],['Booked',36],['Attended',30],['Enrolled',18]].map(([t,v])=>`<div style="height:${v/60*130}px"><b>${v}</b><span>${t}</span></div>`).join('')}</div><p style="margin-top:40px">30% enquiry-to-enrolment conversion this month.</p>`)}</div>`;
@@ -203,23 +268,44 @@ engageBody=function(){if(tab==='Inbox')return card('Shared conversation queue',`
 function conversationTable(list){return table(['Family / enquiry','Latest message','Owner / next step',''],list.map(c=>[`${person({name:c.name,id:c.child})}<div class="channel-inline">${channelIcon(c.channel)}${c.channel} · ${c.time}</div>`,`<b>${c.topic}</b><small class="message-excerpt">${esc(c.message)}</small>`,`${badge(c.state)}<small>${c.owner}</small>`,btn('Open',`openConversation(${conversations.indexOf(c)})`,'small')]))}
 function openConversation(i){let c=conversations[i];modal(c.name,`<div class="conversation-meta">${channelIcon(c.channel)}<div><b>${c.channel} · ${c.topic}</b><p>${c.child} · ${c.source}</p></div></div><div class="chat-date">TODAY · ${c.time}</div><div class="chat-bubble">${esc(c.message)}</div><div class="next-action"><b>Next action</b><p>${c.next}</p><small>${c.owner}</small></div><label>Response<textarea id="responseDraft" rows="3" style="width:100%;margin-top:8px" placeholder="Write a response for the family…"></textarea></label><div class="modalfoot">${btn('Save response draft',"log('Response draft retained for this session')")}${btn('Review channel setup',"$('#modal').close();location.hash='integrations'",'primary')}</div>`)}
 
-function toggleNavigation(open) {
-  const expanded = open ?? !document.body.classList.contains('nav-open');
+const drawerViewport = matchMedia('(max-width: 900px)');
+const drawer = $('#sidebar');
+const drawerToggle = $('.mobile');
+const workspace = $('.shell');
+
+function syncNavigation(open) {
+  const expanded = drawerViewport.matches && open;
   document.body.classList.toggle('nav-open', expanded);
-  document.querySelector('.mobile').setAttribute('aria-expanded', String(expanded));
-  if (expanded) document.querySelector('#sidebar nav a')?.focus();
-  else document.querySelector('.mobile').focus();
+  drawerToggle.setAttribute('aria-expanded', String(expanded));
+  drawer.inert = drawerViewport.matches && !expanded;
+  workspace.inert = expanded;
 }
-document.querySelector('#sidebar').addEventListener('click', event => {
-  if (event.target.closest('a')) toggleNavigation(false);
+
+function toggleNavigation(open) {
+  if (!drawerViewport.matches) return;
+  const expanded = open ?? !document.body.classList.contains('nav-open');
+  syncNavigation(expanded);
+  if (expanded) (drawer.querySelector('[aria-current="page"]') || drawer.querySelector('nav a'))?.focus();
+  else drawerToggle.focus();
+}
+
+syncNavigation(false);
+drawerViewport.addEventListener('change', () => syncNavigation(false));
+drawer.addEventListener('click', event => {
+  if (event.target.closest('a') && document.body.classList.contains('nav-open')) toggleNavigation(false);
 });
 document.addEventListener('keydown', event => {
-  if (event.key === 'Escape' && document.body.classList.contains('nav-open')) toggleNavigation(false);
+  if (!document.body.classList.contains('nav-open')) return;
+  if (event.key === 'Escape') toggleNavigation(false);
+  if (event.key === 'Tab') {
+    const links = Array.from(drawer.querySelectorAll('nav a'));
+    const boundary = event.shiftKey ? links[0] : links.at(-1);
+    if (document.activeElement === boundary) {
+      event.preventDefault();
+      (event.shiftKey ? links.at(-1) : links[0])?.focus();
+    }
+  }
 });
-window.addEventListener('hashchange', () => {
-  document.body.classList.remove('nav-open');
-  document.querySelector('.mobile').setAttribute('aria-expanded', 'false');
-  window.scrollTo(0, 0);
-});
+window.addEventListener('hashchange', () => window.scrollTo(0, 0));
 
 </script></body></html>
