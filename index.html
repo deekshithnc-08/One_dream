@@ -466,6 +466,35 @@ dialog[open] { display: flex; flex-direction: column; }
 .family-preview label { display:flex; flex-wrap:wrap; align-items:center; gap:6px 10px; min-width:0; font-weight:750; }
 .family-preview select { min-width:0; }
 @media (max-width:600px) { .family-preview label, .family-preview select { width:100%; } }
+.points-inline {
+  display:inline-block;
+  max-inline-size:100%;
+  width:fit-content;
+  margin-top:4px;
+  padding:3px 7px;
+  background:#eaf2df;
+  border:1px solid #d2e1bd;
+  border-radius:6px;
+  color:#344b27;
+  font-size:11px;
+  line-height:1.3;
+  white-space:normal;
+  overflow-wrap:anywhere;
+}
+.points-inline strong { font-weight:850; font-variant-numeric:tabular-nums; }
+.points-inline-group { display:flex; flex-wrap:wrap; gap:4px 8px; margin:4px 0; }
+.skill-student-picker, .skill-student-picker label { display:flex; flex-wrap:wrap; gap:6px 10px; align-items:center; min-width:0; }
+.skill-student-picker select { min-width:0; }
+#modalbody > .person, #modalbody > .points-inline { margin-bottom:9px; }
+@media (max-width:600px) { .skill-student-picker, .skill-student-picker label, .skill-student-picker select { width:100%; } }
+@media (max-width:600px) {
+  .skill-student-picker, .skill-student-picker label { display:block; }
+  .skill-student-picker select { display:block; margin:5px 0 0; overflow:hidden; text-overflow:ellipsis; }
+}
+@media (max-width:600px) {
+  .skill-student-picker label { overflow:clip; }
+  .skill-student-picker select:focus { outline-offset:-3px; }
+}
 
 </style><meta name="theme-color" content="#141b15">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -484,7 +513,7 @@ let messages=[{name:'Trial confirmation',type:'Operational',status:'Approved',tr
 const nav=[['overview','◈','Overview'],['students','▧','Students'],['admissions','◎','Admissions'],['batches','▦','Batches & timetable'],['coaches','♧','Coaches'],['attendance','✓','Attendance'],['skills','◇','Skills & progress'],['fees','₹','Fees & payments'],['communication','✉','Parent communication'],['media','▣','Photos & videos'],['reports','▥','Reports'],['parent','⌂','Parent portal'],['integrations','⌘','Integrations'],['settings','⚙','Settings & access']];
 let route='overview',role='Admin',filter='',tab='';let audit=['Workspace opened'];
 function badge(t){return `<span class="badge ${/Overdue|Absent|Needs|Failed/.test(t)?'red':/Partial|Pending|Practising|Waitlist|Draft/.test(t)?'warn':/Trial|In progress|Leave/.test(t)?'blue':''}">${esc(t)}</span>`}
-function person(s){return `<div class="person"><span class="letters">${esc(s.name.split(' ').map(x=>x[0]).slice(0,2).join(''))}</span><div><b>${esc(s.name)}</b><small>${esc(s.id||s.source||'Coach')}</small></div></div>`}
+function person(s){return `<div class="person"><span class="letters">${esc(s.name.split(' ').map(x=>x[0]).slice(0,2).join(''))}</span><div><b>${esc(s.name)}</b><small>${esc(s.id||s.source||'Coach')}</small>${pointsBadge(s.id)}</div></div>`}
 function stat(a,b,c){return `<div class="stat"><span class="label">${a}</span><strong>${b}</strong><small>${c}</small></div>`}
 function stats(a){return `<div class="stats">${a.map(x=>stat(...x)).join('')}</div>`}
 function table(headers, rows) {
@@ -601,7 +630,7 @@ function admissionBoard(entries) {
     const matching = entries.filter(({lead}) => lead.status === stage);
     return `<section class="lane"><h2 class="lane-title">${stage} <span class="badge">${matching.length}</span></h2>
       ${matching.length ? matching.map(({lead, index}) => `<article class="card lead-tile"><h3>${esc(lead.name)}</h3>${badge(lead.source)}
-        <p>${esc(lead.programme)}<br>${esc(lead.date || 'No trial date')}${lead.referrer?'<br>Referred by '+esc(studentById(lead.referrer)?.name || lead.referrer):''}</p>${btn('Manage enquiry',`leadDetail(${index})`,'small')}</article>`).join('') :
+        <p>${esc(lead.programme)}<br>${esc(lead.date || 'No trial date')}${lead.referrer?'<br>Referred by '+esc(studentById(lead.referrer)?.name || lead.referrer):''}</p>${leadPointsBadges(lead)}${btn('Manage enquiry',`leadDetail(${index})`,'small')}</article>`).join('') :
         '<p class="lane-empty">No matching enquiries</p>'}
     </section>`;
   }).join('')}</div>`;
@@ -614,7 +643,7 @@ function admissionsPage() {
     [lead.name, lead.source, lead.programme].join(' ').toLowerCase().includes(query));
   const records = tab === 'list'
     ? card('Lead records',table(['Name','Source','Programme','Status',''],entries.map(({lead,index}) =>
-      [person(lead),esc(lead.source),esc(lead.programme),badge(lead.status),btn('Manage',`leadDetail(${index})`,'small')])))
+      [person(lead)+leadPointsBadges(lead),esc(lead.source),esc(lead.programme),badge(lead.status),btn('Manage',`leadDetail(${index})`,'small')])))
     : admissionBoard(entries);
   return head('Enquiries & trials','Admissions','Follow each enquiry from first contact to enrolment.',btn('New enquiry',"newLead()",'primary')) +
     stats([['New enquiries','60','Monthly cohort'],['Trials booked','36','60% of enquiries'],['Trials attended','30','83.3% of bookings'],['Enrolled','18','30% of enquiries']]) +
@@ -638,10 +667,10 @@ function batchDetail(id){let b=batches.find(x=>x.id===id);modal('Batch '+id,`<di
 function saveBatch(id){let b=batches.find(x=>x.id===id),cap=Number($('#cap').value);if(cap<b.filled)return toast('Capacity cannot be below current enrolment');Object.assign(b,{capacity:cap,coach:$('#bc').value,time:$('#bt').value,days:$('#bd').value});$('#modal').close();log('Batch updated');renderContent()}
 pages.coaches=()=>head('Team & shifts','A clear view of coach workload.','Manage full-time and part-time coaches, shifts and leave.')+stats([['Coaches','10','4 full-time · 6 part-time'],['Assigned batches','12','Across six levels'],['Today’s shifts','8','Scheduled shifts'],['Leave requests','2','Awaiting review']])+card('Coach directory',table(['Coach','Type','Assigned batches','Hours / week','Attendance',''],coaches.map((n,i)=>[person({name:n,id:'CO-'+(i+1)}),i<4?'Full-time':'Part-time',batches.filter(b=>b.coach===n).map(b=>b.id).join(', ')||'Cover / specialist',i<4?'30':'12',badge(i===6?'Leave':'Present'),btn('View shift',`coachDetail(${i})`,'small')])));
 function coachDetail(i){modal(coaches[i]+' · Shift & leave',`<p>${i<4?'Full-time':'Part-time'} · Manual attendance / import fallback</p><div class="formgrid"><label>Attendance<select id="ca">${options(['Present','Absent','Late','Leave'])}</select></label><label>Shift<input type="text" value="07:00–12:00"></label><label>Leave date<input type="date"></label><label>Reason<input placeholder="Optional note"></label></div><div class="note">Manage coach attendance and shift records in the centre workspace.</div><div class="modalfoot">${btn('Save shift record',"$('#modal').close();log('Coach record saved for this session')",'primary')}</div>`)}
-pages.attendance=()=>head('Attendance','A quick check-in. A complete history.','Mark student attendance by batch; exceptions feed parent follow-up.',btn('Export CSV',"exportCSV('attendance')")+btn('Save attendance',"log('Attendance saved for selected session')",'primary'))+`<div class="toolbar"><label>Date <input type="date" value="2026-10-01"></label><select aria-label="Filter attendance by batch" onchange="filter=this.value;renderContent()">${options(['All batches',...batches.map(b=>b.id)],filter||'All batches')}</select></div>`+card('Session register',table(['Student','Batch','Programme','Attendance',''],students.filter(s=>!filter||filter==='All batches'||s.batch===filter).slice(0,16).map(s=>[person(s),s.batch,s.level,`<select aria-label="Attendance for ${s.name}" onchange="students.find(s=>s.id==='${s.id}').attendance=this.value">${options(['Present','Absent','Late','Leave','Trial'],s.attendance)}</select>`,btn('History',`attendanceHistory('${s.id}')`,'small')]))+`<div class="note">Attendance statuses are separate; configure whether Late counts as attended in Settings.</div>`);
-function attendanceHistory(id){modal('Attendance history',table(['Session','Status','Marked by'],[['30 Sep · 17:00',badge('Present'),'Meera'],['28 Sep · 17:00',badge('Absent'),'Meera'],['26 Sep · 17:00',badge('Present'),'Meera']])+btn('Preview absence update',"messagePreview('Absence update')"))}
+pages.attendance=()=>head('Attendance','A quick check-in. A complete history.','Mark student attendance by batch; exceptions feed parent follow-up.',btn('Export CSV',"exportCSV('attendance')")+btn('Save attendance',"log('Attendance saved for selected session')",'primary'))+`<div class="toolbar"><label>Date <input type="date" value="2026-10-01"></label><select aria-label="Filter attendance by batch" onchange="filter=this.value;renderContent()">${options(['All batches',...batches.map(b=>b.id)],filter||'All batches')}</select></div>`+card('Session register',table(['Student','Batch','Programme','Attendance',''],students.filter(s=>!filter||filter==='All batches'||s.batch===filter).slice(0,16).map(s=>[person(s),s.batch,s.level,`<select aria-label="Attendance for ${esc(s.name)}" onchange="students.find(s=>s.id==='${s.id}').attendance=this.value">${options(['Present','Absent','Late','Leave','Trial'],s.attendance)}</select>`,btn('History',`attendanceHistory('${s.id}')`,'small')]))+`<div class="note">Attendance statuses are separate; configure whether Late counts as attended in Settings.</div>`);
+function attendanceHistory(id){modal('Attendance history',(studentById(id)?person(studentById(id)):'')+table(['Session','Status','Marked by'],[['30 Sep · 17:00',badge('Present'),'Meera'],['28 Sep · 17:00',badge('Absent'),'Meera'],['26 Sep · 17:00',badge('Present'),'Meera']])+btn('Preview absence update',"messagePreview('Absence update')"))}
 const skills=['Jumps','Plank','Pencil hold','Back bend','Candle stand hold','Handstand','Front split','Back roll','Front roll split','Back roll split','Forward roll','Balance hold'];let skillStatus=skills.map((_,i)=>['Achieved','Achieved','Achieved','Practising','Achieved','In progress','Needs improvement','Not started','Achieved','Achieved','Achieved','Achieved'][i]);
-pages.skills=()=>head('Skills & progression','Small milestones. Lasting confidence.','Digitise each movement, assessment and level-promotion review.',btn('Parent-ready report',"window.print()")+btn('Add skill',"form('skill','Add curriculum skill',field('Skill name','name')+select('Level','level',levels)+field('Prerequisite','prerequisite'))",'primary'))+`<div class="toolbar"><select aria-label="Student skill profile">${options(students.slice(0,12).map(s=>s.name))}</select><select aria-label="Training level" onchange="tab=this.value;renderContent()">${options(levels,tab||'Basic 1')}</select></div>`+stats([['Assigned skills',skills.length,'Assigned curriculum'],['Achieved',skillStatus.filter(x=>x==='Achieved').length,'Coach-assessed milestones'],['Completion',Math.round(skillStatus.filter(x=>x==='Achieved').length/skills.length*100)+'%','Achieved / assigned skills'],['Next review','08 Oct','Assigned coach: Meera']])+card((tab||'Basic 1')+' · Skill matrix',table(['Movement','Prerequisite','Status','Assessment',''],skills.map((s,i)=>[s,i?'Coach readiness check':'None',`<select aria-label="Status for ${s}" onchange="skillStatus[${i}]=this.value;renderContent()">${options(['Not started','In progress','Practising','Achieved','Needs improvement'],skillStatus[i])}</select>`,'30 Sep 2026',btn('Feedback',`skillDetail(${i})`,'small')]))+`<div class="note">Completion supports review; promotion requires the coach to confirm prerequisites and readiness.</div>`);
+pages.skills=()=>head('Skills & progression','Small milestones. Lasting confidence.','Digitise each movement, assessment and level-promotion review.',btn('Parent-ready report',"window.print()")+btn('Add skill',"form('skill','Add curriculum skill',field('Skill name','name')+select('Level','level',levels)+field('Prerequisite','prerequisite'))",'primary'))+`<div class="toolbar">${skillStudentPicker()}<select aria-label="Training level" onchange="tab=this.value;renderContent()">${options(levels,tab||'Basic 1')}</select></div>`+stats([['Assigned skills',skills.length,'Assigned curriculum'],['Achieved',skillStatus.filter(x=>x==='Achieved').length,'Coach-assessed milestones'],['Completion',Math.round(skillStatus.filter(x=>x==='Achieved').length/skills.length*100)+'%','Achieved / assigned skills'],['Next review','08 Oct','Assigned coach: Meera']])+card((tab||'Basic 1')+' · Skill matrix',table(['Movement','Prerequisite','Status','Assessment',''],skills.map((s,i)=>[s,i?'Coach readiness check':'None',`<select aria-label="Status for ${s}" onchange="skillStatus[${i}]=this.value;renderContent()">${options(['Not started','In progress','Practising','Achieved','Needs improvement'],skillStatus[i])}</select>`,'30 Sep 2026',btn('Feedback',`skillDetail(${i})`,'small')]))+`<div class="note">Completion supports review; promotion requires the coach to confirm prerequisites and readiness.</div>`);
 function skillDetail(i){modal(skills[i]+' · Assessment',`<p>Skill library → level → student assessment</p><div class="formgrid"><label>Assessment date<input type="date" value="2026-10-01"></label><label>Status<select id="ss">${options(['Not started','In progress','Practising','Achieved','Needs improvement'],skillStatus[i])}</select></label><label class="wide">Coach feedback<textarea rows="3">Continue form practice with coach supervision.</textarea></label></div><div class="note">Demonstration media can be linked with role-based visibility. No demonstration video attached.</div><div class="modalfoot">${btn('Save assessment',`skillStatus[${i}]=$('#ss').value;$('#modal').close();log('Assessment updated');renderContent()`,'primary')}</div>`)}
 let plans=[{name:'Children’s gymnastics',price:4000,duration:'Monthly'},{name:'Adult gymnastics',price:4500,duration:'Monthly'},{name:'Calisthenics',price:3500,duration:'Monthly'},{name:'Personal training',price:1200,duration:'Single session'}];
 pages.fees=()=>head('Fees & renewals','Every payment, accounted for.','Configurable packages, invoices, receipts and renewal follow-up.',btn('Export ledger',"exportCSV('fees')")+btn('Add fee plan',"form('programme','Configure fee plan',field('Programme','name')+field('Price (₹)','price','number')+select('Duration','duration',['Monthly','Quarterly','Half-yearly','Yearly','Personal training','Single session']))",'primary'))+stats([['Assessed charges','₹3,36,000','84 accounts × ₹4,000'],['Collected','₹2,88,000','Payments recorded'],['Outstanding',rupees(students.reduce((sum,s)=>sum+invoiceTotals(s.id).outstanding,0)),'After applied discounts'],['Renewals due','12','In the next 7 days']])+`<div class="tabs">${['Ledger','Fee plans','Renewals'].map(x=>btn(x,`tab='${x}';renderContent()`,(tab||'Ledger')===x?'selected':'')).join('')}</div>`+(tab==='Fee plans'?`<div class="mini-grid">${plans.map(p=>card(esc(p.name),`<h1>₹${Number(p.price).toLocaleString('en-IN')}</h1><p>${p.duration}</p>${badge('Configurable')}<p>Admission fee and GST are configured separately.</p>`)).join('')}</div>`:card(tab==='Renewals'?'Renewal queue':'Student fee ledger',toolbar('Search student, level, batch or ID')+table(['Student','Plan','Status','Outstanding',''],feeLedgerRows().map(s=>[person(s),'Monthly · ₹4,000',badge(s.fee),rupees(invoiceTotals(s.id).outstanding),btn('Invoice / payment',`invoice('${s.id}')`,'small')]))+feeLedgerMore()))+`<div class="note">Connect a payment gateway to collect online payments.</div>`;
@@ -957,6 +986,24 @@ function saveLaterAward(event,studentId) {
   });
 }
 
+function pointsBadge(studentId, label='One Dream Points') {
+  if (!studentById(studentId)) return '';
+  return `<span class="points-inline"><span>${esc(label)}:</span> <strong>${pointNumber(pointsBalance(studentId))}</strong></span>`;
+}
+function leadPointsBadges(lead) {
+  const referred = pointsBadge(lead.studentId);
+  const referrer = pointsBadge(lead.referrer,'Referrer points');
+  return referred || referrer ? `<div class="points-inline-group">${referred}${referrer}</div>` : '';
+}
+let skillStudentId = '';
+function skillStudentPicker() {
+  const student=studentById(skillStudentId) || students[0];
+  return `<div class="skill-student-picker"><label>Student
+    <select id="skillStudent" aria-label="Student skill profile" onchange="skillStudentId=this.value;renderContent();$('#skillStudent').focus()">
+    ${staffStudentOptions(student.id).replace('<option value="">Select a student</option>','')}</select></label>
+    ${pointsBadge(student.id)}</div>`;
+}
+
 function pointsSummary(studentId) {
   const balance=pointsBalance(studentId);
   return `<div class="points-summary"><div><span>One Dream Points</span><strong>${pointNumber(balance)} pts</strong></div><div><b>${rupees(balance)} in fee discounts</b><small>1 point = ₹1 off fees</small></div></div>`;
@@ -1006,7 +1053,7 @@ function referralsCentre() {
   return card('One Dream referral rewards',`<p>Award points when a referred student enrols, or add them later from the referring student’s profile. Each point reduces eligible fees by ₹1.</p>
     <div class="actions"><a href="#admissions" class="card-action">Open Admissions</a><a href="#students" class="card-action">Find a student</a></div>
     ${awards.length?table(['Awarded to','Referred student','Points','Date'], awards.map(entry=>[
-      esc(studentById(entry.studentId)?.name || entry.studentId),esc(studentById(entry.referredId)?.name || entry.referredId),pointNumber(entry.points),esc(new Date(entry.date).toLocaleDateString('en-IN'))
+      (studentById(entry.studentId) ? person(studentById(entry.studentId)) : esc(entry.studentId)),(studentById(entry.referredId) ? person(studentById(entry.referredId)) : esc(entry.referredId)),pointNumber(entry.points),esc(new Date(entry.date).toLocaleDateString('en-IN'))
     ])):'<p class="reward-hint">No referral awards recorded yet.</p>'}`);
 }
 
@@ -1027,7 +1074,7 @@ function invoice(id, readOnly=false) {
     <select name="status">${options(feeStatuses,amounts.status)}</select></label></div><p id="invoiceError" class="reward-error" role="alert" hidden></p>
     <div class="modalfoot"><button type="submit">Record status</button></div></form>` : '';
   modal('Invoice · '+feeInvoiceId(id),`<div class="splitdetails"><div><h3>${esc(student.name)}</h3><p>${esc(id)} · ${badge(amounts.status)}</p></div>
-    <div><h3>October 2026</h3><p>Due 01 Oct · Renews 01 Nov</p></div></div>${table(['Item','Amount'],rows)}${staffControls}
+    <div><h3>October 2026</h3><p>Due 01 Oct · Renews 01 Nov</p></div></div>${pointsBadge(id)}${table(['Item','Amount'],rows)}${staffControls}
     <div class="modalfoot">${btn('Print invoice',"window.print()")}${rewardsStaff()&&!readOnly?btn('Payment link',"toast('Connect a payment gateway to create payment links.')"):''}</div>`);
 }
 function redeemInvoicePoints(event,id) {
