@@ -551,6 +551,10 @@ tbody tr:hover { background:#f1f5fd; }
 .profile-identity .person { min-width:0; }
 @media(max-width:600px) { .training-hero::after { background:linear-gradient(0deg,#07101ffa 8%,#0c1835eb 39%,#101e3d59 70%,#02050a10 100%); } }
 
+.admin-days { border:1px solid var(--line); border-radius:12px; padding:10px 12px; display:flex; flex-wrap:wrap; gap:6px 12px; min-inline-size:0; margin:0; }
+.admin-days label { flex-direction:row; align-items:center; gap:4px; white-space:nowrap; }
+.admin-days input[type=checkbox] { inline-size:16px; block-size:16px; min-height:0; margin:0; }
+
 </style><meta name="theme-color" content="#0b1731">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="One Dream">
@@ -595,7 +599,7 @@ function options(a,sel){return a.map(x=>`<option ${x===sel?'selected':''}>${esc(
 function field(label,name,type='text',value=''){return `<label>${label}<input name="${name}" type="${type}" value="${esc(value)}" required></label>`}
 function select(label,name,a){return `<label>${label}<select name="${name}">${options(a)}</select></label>`}
 function form(kind,title,fields){modal(title,`<form onsubmit="saveForm(event,'${kind}')"><div class="formgrid">${fields}</div><div class="modalfoot">${btn('Cancel',"$('#modal').close()") }<button class="primary" type="submit">Save changes</button></div></form>`)}
-function exportCSV(kind=route){let data=kind==='students'?students.map(s=>({...s,coach:coachLabel(s.coach)})):kind==='admissions'?leads:kind==='attendance'?students.map(s=>({id:s.id,name:s.name,batch:s.batch,status:s.attendance})):kind==='fees'?students.map(s=>({id:s.id,name:s.name,status:invoiceTotals(s.id).status,charge:monthlyCharge,pointsDiscount:invoiceTotals(s.id).discount,outstanding:invoiceTotals(s.id).outstanding})):batches.map(b=>({...b,coach:coachLabel(b.coach)}));const keys=Object.keys(data[0]);let csv=[keys.join(','),...data.map(x=>keys.map(k=>'"'+String(x[k]).replaceAll('"','""')+'"').join(','))].join('\n');let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download=`one-dream-${kind}.csv`;a.click();URL.revokeObjectURL(a.href);toast('CSV downloaded')}
+function exportCSV(kind=route){let data=kind==='students'?students.map(s=>({...s,coach:coachLabel(s.coach)})):kind==='admissions'?leads:kind==='attendance'?students.map(s=>({id:s.id,name:s.name,batch:s.batch,status:s.attendance})):kind==='fees'?students.map(s=>({id:s.id,name:s.name,status:invoiceTotals(s.id).status,charge:invoiceTotals(s.id).charge,pointsDiscount:invoiceTotals(s.id).discount,outstanding:invoiceTotals(s.id).outstanding})):batches.map(b=>({...b,coach:coachLabel(b.coach)}));const keys=Object.keys(data[0]);let csv=[keys.join(','),...data.map(x=>keys.map(k=>'"'+String(x[k]).replaceAll('"','""')+'"').join(','))].join('\n');let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download=`one-dream-${kind}.csv`;a.click();URL.revokeObjectURL(a.href);toast('CSV downloaded')}
 function toolbar(placeholder,extra=''){return `<div class="toolbar"><input type="search" aria-label="${placeholder}" placeholder="${placeholder}" value="${esc(filter)}" oninput="filter=this.value;renderContent()">${extra}</div>`}
 function visibleStudents(){return students.filter(s=>(s.name+' '+s.id+' '+s.level+' '+s.batch).toLowerCase().includes(filter.toLowerCase()))}
 const navigationGroups = [
@@ -708,25 +712,24 @@ function admissionsPage() {
 function render(){route=location.hash.slice(1)||'overview';if(!nav.some(x=>x[0]===route))route='overview';sidebar();renderContent();syncNavigation(false)}
 function renderContent(){let focus=document.activeElement?.type==='search',pos=document.activeElement?.selectionStart;$('#app').innerHTML=pages[route]()+`<div class="footerline">One Dream · Gymnastics & Calisthenics Fitness</div>`;if(focus){let el=$('#app input[type=search]');el?.focus();el?.setSelectionRange(pos,pos)}}
 const pages={};
-pages.overview=()=>trainingHero('CENTRE OVERVIEW','TRAINING','FLOOR.','Track attendance, classes and enrolments from one workspace.',role==='Coach' ? '<a class="hero-secondary" href="#attendance">Open attendance</a>' : btn('New enquiry',"newLead()",'primary')+'<a class="hero-secondary" href="#batches">View timetable</a>')+stats([['Active placements','84','Across 12 batches'],['Seat occupancy','87.5%','12 seats available'],['Attendance this week','87.5%','294 of 336 scheduled records'],['Outstanding fees',rupees(students.reduce((sum,s)=>sum+invoiceTotals(s.id).outstanding,0)),'After applied discounts']])+dashboardLinks()+`<div class="grid">${card('Batch occupancy',`<div class="bars">${levels.map((l,i)=>`<div class="barrow"><span>${l}</span><div class="track"><div class="fill" style="width:${[100,93.75,87.5,81.25,87.5,75][i]}%"></div></div><span>${[16,15,14,13,14,12][i]} / 16</span></div>`).join('')}</div>`, '<span class="badge">This month</span>')}${card('Today’s classes',batches.slice(0,4).map(b=>`<div class="schedule"><span class="time">${b.time}</span><div><b>${b.level}</b><p>${esc(coachLabel(b.coach))} · ${b.id} · ${b.filled} students</p></div>${badge('Scheduled')}</div>`).join(''),'<a class="btnlink" href="#batches">Timetable</a>')}</div><div class="grid equal">${card('Your attention, where it matters',`<div class="schedule"><span class="letters">06</span><div><b>Trial no-shows to reconnect with</b><p>Offer a suitable slot and record the outcome.</p><a href="#admissions" class="btnlink">Review admissions</a></div></div><div class="schedule"><span class="letters">18</span><div><b>Partial or unpaid fee accounts</b><p>Verify payments before sending a reminder.</p><a href="#fees" class="btnlink">Review fee ledger</a></div></div><div class="schedule"><span class="letters">03</span><div><b>Skill assessments need a coach review</b><p>Celebrate progress with an approved parent update.</p><a href="#skills" class="btnlink">Open skill tracker</a></div></div>`)}${card('Admissions this month',`<div class="chart">${[['Enquiries',60],['Booked',36],['Attended',30],['Enrolled',18]].map(([t,v])=>`<div style="height:${v/60*130}px"><b>${v}</b><span>${t}</span></div>`).join('')}</div><p style="margin-top:40px">30% enquiry-to-enrolment conversion this month.</p>`)}</div>`;
+pages.overview=()=>trainingHero('CENTRE OVERVIEW','TRAINING','FLOOR.','Track attendance, classes and enrolments from one workspace.',role==='Coach' ? '<a class="hero-secondary" href="#attendance">Open attendance</a>' : btn('New enquiry',"newLead()",'primary')+'<a class="hero-secondary" href="#batches">View timetable</a>')+stats([['Active placements','84','Across 12 batches'],['Seat occupancy','87.5%','12 seats available'],['Attendance this week','87.5%','294 of 336 scheduled records'],['Outstanding fees',rupees(students.reduce((sum,s)=>sum+invoiceTotals(s.id).outstanding,0)),'After applied discounts']])+dashboardLinks()+`<div class="grid">${card('Batch occupancy',`<div class="bars">${levels.map((l,i)=>`<div class="barrow"><span>${l}</span><div class="track"><div class="fill" style="width:${[100,93.75,87.5,81.25,87.5,75][i]}%"></div></div><span>${[16,15,14,13,14,12][i]} / 16</span></div>`).join('')}</div>`, '<span class="badge">This month</span>')}${card('Today’s classes',batches.slice(0,4).map(b=>`<div class="schedule"><span class="time">${b.time}</span><div><b>${b.level}</b><p>${esc(coachLabel(b.coach))} · ${b.id} · ${batchOccupancy(b.id)} students</p></div>${badge('Scheduled')}</div>`).join(''),'<a class="btnlink" href="#batches">Timetable</a>')}</div><div class="grid equal">${card('Your attention, where it matters',`<div class="schedule"><span class="letters">06</span><div><b>Trial no-shows to reconnect with</b><p>Offer a suitable slot and record the outcome.</p><a href="#admissions" class="btnlink">Review admissions</a></div></div><div class="schedule"><span class="letters">18</span><div><b>Partial or unpaid fee accounts</b><p>Verify payments before sending a reminder.</p><a href="#fees" class="btnlink">Review fee ledger</a></div></div><div class="schedule"><span class="letters">03</span><div><b>Skill assessments need a coach review</b><p>Celebrate progress with an approved parent update.</p><a href="#skills" class="btnlink">Open skill tracker</a></div></div>`)}${card('Admissions this month',`<div class="chart">${[['Enquiries',60],['Booked',36],['Attended',30],['Enrolled',18]].map(([t,v])=>`<div style="height:${v/60*130}px"><b>${v}</b><span>${t}</span></div>`).join('')}</div><p style="margin-top:40px">30% enquiry-to-enrolment conversion this month.</p>`)}</div>`;
 window.addEventListener('hashchange',()=>{filter='';tab='';admissionStage='';render()});$('#role').onchange=e=>{role=e.target.value;location.hash=role==='Parent'?'parent':'overview';render()};window.addEventListener('DOMContentLoaded',render);
 function saveForm(e,kind){e.preventDefault();let d=Object.fromEntries(new FormData(e.target));if(kind==='lead')leads.unshift({...d,status:'New'});if(kind==='student')students.unshift({id:'OD-'+(1001+students.length),...d,coach:'Meera',age:9,status:'Active',fee:'Overdue',attendance:'Present',progress:0,consent:false});if(kind==='programme')plans.unshift({name:d.name,price:d.price,duration:d.duration});if(kind==='template')messages.push({name:d.name,type:d.type,status:'Draft',trigger:d.trigger,sent:0});$('#modal').close();log('Changes saved for this session');renderContent()}
 pages.students=()=>head('Student records','Every student. One connected story.','Profiles, guardians, enrolment, progress and communication.',btn('Export CSV',"exportCSV('students')")+btn('Enrol student',"newStudent()",'primary'))+card('Student directory',toolbar('Search student, level, batch or ID')+table(['Student','Programme / level','Batch / coach','Status','Fees',''],visibleStudents().slice(0,30).map(s=>[person(s),`${s.programme}<small>${s.level}</small>`,`${s.batch}<small>${esc(coachLabel(s.coach))}</small>`,badge(s.status),badge(s.fee),`<div class="actions">${btn('View profile',`profile('${s.id}')`,'small')}${canEditProfiles()?btn('Edit profile',`editStudent('${s.id}')`,'small'):''}</div>`]))+`<p class="footerline">Showing up to 30 of ${visibleStudents().length} matching records.</p>`);
 function profile(id){let s=studentById(id);if(!s)return;modal(s.name,`<div class="actions profile-identity">${person(s,false)}${canEditProfiles()?btn('Edit profile',`editStudent('${id}')`,'small'):''}</div>${pointsSummary(id)}<div class="tabs" style="margin-top:20px">${['Overview','Health & consent','Fees','Points','Progress','Media'].map(x=>btn(x,`profileTab('${id}','${x}')`,'small')).join('')}</div><div id="profilecontent"></div>`);profileTab(id,'Overview')}
-function profileTab(id,t){let s=students.find(x=>x.id===id),c='';if(t==='Overview')c=`<div class="splitdetails"><div><h3>Student</h3><p>Age ${s.age} · ${s.gender||'Not recorded'}<br>${s.batch} · Coach ${esc(coachLabel(s.coach))}<br>Enrolled 01 Sep 2026</p></div><div><h3>Guardian & emergency</h3><p>Guardian contact not recorded<br>Emergency contact not recorded<br>Address: Bengaluru</p></div></div><label>Staff-only notes<textarea rows="3" style="width:100%">Review next level readiness with assigned coach.</textarea></label><div class="modalfoot">${btn('Save note',"log('Staff note saved for this session')",'primary')}${btn('Manage enrolment',`enrolment('${id}')`)}</div>`;if(t==='Health & consent')c=`<h3>Restricted health record</h3><p>Medical conditions: Not recorded<br>Allergies: Not recorded<br>Injury notes: Not recorded</p>${['Guardian consent form received','Operational WhatsApp permission','Marketing permission','Private media sharing permission','Public media approval'].map((x,i)=>`<label class="checkrow"><input type="checkbox" ${i<2?'checked':''}>${x}</label>`).join('')}`;if(t==='Fees')c=`${table(['Plan','Status','Balance'],[['Monthly · ₹4,000',badge(s.fee),rupees(invoiceTotals(s.id).outstanding)]])}<p>Renewal date: 01 Nov 2026</p>${btn('View invoice',`invoice('${id}')`)}`;if(t==='Points')c=`${rewardHistory(id)}${referralOrigin(id)}${rewardsStaff()?'<div class="modalfoot">'+btn('Award referral points',`awardLater('${id}')`,'primary')+'</div>':''}`;if(t==='Progress')c=`<h3>${studentProgressValue(s)}% assigned skills achieved</h3><div class="progress"><i style="width:${studentProgressValue(s)}%"></i></div><p>Attendance and assessment history</p>${studentProgressHistory(s)}`;if(t==='Media')c=`<div class="media-thumb">▣</div><h3>Private progress clip</h3><p>No media file attached.</p>${badge('Guardian permission required')}`;$('#profilecontent').innerHTML=c}
+function profileTab(id,t){let s=students.find(x=>x.id===id),c='';if(t==='Overview')c=`<div class="splitdetails"><div><h3>Student</h3><p>Age ${s.age} · ${s.gender||'Not recorded'}<br>${s.batch} · Coach ${esc(coachLabel(s.coach))}<br>Enrolled 01 Sep 2026</p></div><div><h3>Guardian & emergency</h3><p>Guardian contact not recorded<br>Emergency contact not recorded<br>Address: Bengaluru</p></div></div><label>Staff-only notes<textarea rows="3" style="width:100%">Review next level readiness with assigned coach.</textarea></label><div class="modalfoot">${btn('Save note',"log('Staff note saved for this session')",'primary')}${btn('Manage enrolment',`enrolment('${id}')`)}</div>`;if(t==='Health & consent')c=`<h3>Restricted health record</h3><p>Medical conditions: Not recorded<br>Allergies: Not recorded<br>Injury notes: Not recorded</p>${['Guardian consent form received','Operational WhatsApp permission','Marketing permission','Private media sharing permission','Public media approval'].map((x,i)=>`<label class="checkrow"><input type="checkbox" ${i<2?'checked':''}>${x}</label>`).join('')}`;if(t==='Fees')c=`${table(['Plan','Status','Balance'],[[esc(paymentPlanFor(s.id).name)+' · '+rupees(invoiceTotals(s.id).charge),badge(s.fee),rupees(invoiceTotals(s.id).outstanding)]])}<p>Renewal date: 01 Nov 2026</p>${btn('View invoice',`invoice('${id}')`)}`;if(t==='Points')c=`${rewardHistory(id)}${referralOrigin(id)}${rewardsStaff()?'<div class="modalfoot">'+btn('Award referral points',`awardLater('${id}')`,'primary')+'</div>':''}`;if(t==='Progress')c=`<h3>${studentProgressValue(s)}% assigned skills achieved</h3><div class="progress"><i style="width:${studentProgressValue(s)}%"></i></div><p>Attendance and assessment history</p>${studentProgressHistory(s)}`;if(t==='Media')c=`<div class="media-thumb">▣</div><h3>Private progress clip</h3><p>No media file attached.</p>${badge('Guardian permission required')}`;$('#profilecontent').innerHTML=c}
 function enrolment(id){modal('Manage enrolment',`<p>Manage enrolment for ${esc(students.find(s=>s.id===id).name)}.</p><div class="actions">${['Transfer','Hold','Renew','Exit'].map(x=>btn(x,`enrolAction('${id}','${x}')`)).join('')}</div>`)}
-function enrolAction(id,a){let s=students.find(x=>x.id===id);if(a==='Transfer'){modal('Transfer batch',`<label>Destination batch<select id="transfer">${options(batches.map(b=>b.id),s.batch)}</select></label><div class="modalfoot">${btn('Confirm transfer',`students.find(s=>s.id==='${id}').batch=$('#transfer').value;$('#modal').close();log('Batch transferred for this session');renderContent()`,'primary')}</div>`);return}s.status=a==='Hold'?'On hold':a==='Exit'?'Exited':'Active';$('#modal').close();log(a+' recorded for this session');renderContent()}
+function enrolAction(id,a){let s=students.find(x=>x.id===id);if(a==='Transfer'&&canEditProfiles())return editStudent(id);if(a==='Transfer'){modal('Transfer batch',`<label>Destination batch<select id="transfer">${options(batches.map(b=>b.id),s.batch)}</select></label><div class="modalfoot">${btn('Confirm transfer',`students.find(s=>s.id==='${id}').batch=$('#transfer').value;$('#modal').close();log('Batch transferred for this session');renderContent()`,'primary')}</div>`);return}s.status=a==='Hold'?'On hold':a==='Exit'?'Exited':'Active';$('#modal').close();log(a+' recorded for this session');renderContent()}
 pages.admissions=admissionsPage;
-pages.batches=()=>head('Batches & timetable','The right session for every level.','12 batches · 6 training levels · configurable capacity and coaches.',btn('Export timetable',"exportCSV('batches')"))+`<div class="tabs">${btn('Batch directory',"tab='';renderContent()",!tab?'selected':'')}${btn('Weekly timetable',"tab='week';renderContent()",tab?'selected':'')}</div>`+(tab==='week'?card('Weekly schedule',`<div class="week">${['Mon','Tue','Wed','Thu','Fri','Sat'].map((d,i)=>`<div class="day"><b>${d}</b>${batches.filter(b=>b.days.includes(d)).map(b=>`<div class="slot"><strong>${b.time} · ${b.id}</strong>${b.level}<br>${esc(coachLabel(b.coach))}<br>${b.filled} / ${b.capacity} seats</div>`).join('')}</div>`).join('')}</div>`):`<div class="mini-grid">${batches.map(b=>card(`${b.level} · ${b.id}`,`<p>${b.days}<br>${b.time} · Coach ${esc(coachLabel(b.coach))}</p><b>${b.filled} / ${b.capacity} seats</b><div class="progress"><i style="width:${b.filled/b.capacity*100}%"></i></div><p>${b.capacity-b.filled} open seats</p>${btn('Manage batch',`batchDetail('${b.id}')`,'small')}`)).join('')}</div>`);
-function batchDetail(id){let b=batches.find(x=>x.id===id);modal('Batch '+id,`<div class="formgrid"><label>Coach<select id="bc">${coachChoices(b.coach)}</select></label><label>Capacity<input id="cap" type="number" min="${b.filled}" value="${b.capacity}"></label><label>Time<input id="bt" type="time" value="${b.time}"></label><label>Days<input id="bd" value="${b.days}"></label></div><div class="modalfoot">${btn('Save batch',`saveBatch('${id}')`,'primary')}</div>`)}
-function saveBatch(id){let b=batches.find(x=>x.id===id),cap=Number($('#cap').value);if(cap<b.filled)return toast('Capacity cannot be below current enrolment');Object.assign(b,{capacity:cap,coach:$('#bc').value,time:$('#bt').value,days:$('#bd').value});$('#modal').close();log('Batch updated');renderContent()}
-pages.coaches=()=>head('Team & shifts','A clear view of coach workload.','Manage full-time and part-time coaches, shifts and leave.')+stats([['Coaches','10',coaches.map((_,i)=>coachInfo(i)).filter(c=>c.type==='Full-time').length+' full-time · '+coaches.map((_,i)=>coachInfo(i)).filter(c=>c.type==='Part-time').length+' part-time'],['Assigned batches','12','Across six levels'],['Today’s shifts','8','Scheduled shifts'],['Leave requests','2','Awaiting review']])+card('Coach directory',table(['Coach','Type','Assigned batches','Hours / week','Attendance',''],coaches.map((n,i)=>[person(coachInfo(i)),coachInfo(i).type,batches.filter(b=>b.coach===n).map(b=>b.id).join(', ')||'Cover / specialist',coachInfo(i).hours,badge(i===6?'Leave':'Present'),`<div class="actions">${btn('View shift',`coachDetail(${i})`,'small')}${canEditProfiles()?btn('Edit profile',`editCoach(${i})`,'small'):''}</div>`])));
+pages.batches=()=>head('Batches & timetable','The right session for every level.','Plan weekly sessions, assign coaches and manage seat capacity.',btn('Export timetable',"exportCSV('batches')")+(adminOnly()?btn('Add batch',"batchDetail()",'primary'):''))+`<div class="tabs">${btn('Batch directory',"tab='';renderContent()",!tab?'selected':'')}${btn('Weekly timetable',"tab='week';renderContent()",tab?'selected':'')}</div>`+(tab==='week'?card('Weekly schedule',`<div class="week">${weekdays.map((d,i)=>`<div class="day"><b>${d}</b>${activeBatches().filter(b=>b.days.includes(d)).map(b=>`<div class="slot"><strong>${b.time} · ${b.id}</strong>${b.level}<br>${esc(coachLabel(b.coach))}<br>${batchOccupancy(b.id)} / ${b.capacity} seats</div>`).join('')}</div>`).join('')}</div>`):`<div class="mini-grid">${activeBatches().map(b=>card(`${esc(b.name)} · ${b.id}`,`<p>${b.days}<br>${b.time} · Coach ${esc(coachLabel(b.coach))}</p><b>${batchOccupancy(b.id)} / ${b.capacity} seats</b><div class="progress"><i style="width:${batchOccupancy(b.id)/b.capacity*100}%"></i></div><p>${b.capacity-batchOccupancy(b.id)} open seats</p>${adminOnly()?btn('Manage batch',`batchDetail('${b.id}')`,'small'):''}`)).join('')}</div>`);
+
+pages.coaches=()=>head('Team & shifts','A clear view of coach workload.','Manage full-time and part-time coaches, shifts and leave.',adminOnly()?btn('Add coach',"addCoachMaster()",'primary'):'')+stats([['Coaches',coaches.length,coaches.map((_,i)=>coachInfo(i)).filter(c=>c.type==='Full-time').length+' full-time · '+coaches.map((_,i)=>coachInfo(i)).filter(c=>c.type==='Part-time').length+' part-time'],['Assigned batches',activeBatches().length,'Active timetable'],['Today’s shifts','8','Scheduled shifts'],['Leave requests','2','Awaiting review']])+card('Coach directory',table(['Coach','Type','Assigned batches','Hours / week','Attendance',''],coaches.map((n,i)=>[person(coachInfo(i)),coachInfo(i).type,batches.filter(b=>b.coach===n).map(b=>b.id).join(', ')||'Cover / specialist',coachInfo(i).hours,badge(i===6?'Leave':'Present'),`<div class="actions">${btn('View shift',`coachDetail(${i})`,'small')}${canEditProfiles()?btn('Edit profile',`editCoach(${i})`,'small'):''}</div>`])));
 function coachDetail(i){modal(coachInfo(i).name+' · Shift & leave',`${person(coachInfo(i))}<p>${coachInfo(i).type} · Manual attendance / import fallback</p><div class="formgrid"><label>Attendance<select id="ca">${options(['Present','Absent','Late','Leave'])}</select></label><label>Shift<input type="text" value="07:00–12:00"></label><label>Leave date<input type="date"></label><label>Reason<input placeholder="Optional note"></label></div><div class="note">Manage coach attendance and shift records in the centre workspace.</div><div class="modalfoot">${btn('Save shift record',"$('#modal').close();log('Coach record saved for this session')",'primary')}</div>`)}
 pages.attendance=()=>head('Attendance','A quick check-in. A complete history.','Mark student attendance by batch; exceptions feed parent follow-up.',btn('Export CSV',"exportCSV('attendance')")+btn('Save attendance',"log('Attendance saved for selected session')",'primary'))+`<div class="toolbar"><label>Date <input type="date" value="2026-10-01"></label><select aria-label="Filter attendance by batch" onchange="filter=this.value;renderContent()">${options(['All batches',...batches.map(b=>b.id)],filter||'All batches')}</select></div>`+card('Session register',table(['Student','Batch','Programme','Attendance',''],students.filter(s=>!filter||filter==='All batches'||s.batch===filter).slice(0,16).map(s=>[person(s),s.batch,s.level,`<select aria-label="Attendance for ${esc(s.name)}" onchange="students.find(s=>s.id==='${s.id}').attendance=this.value">${options(['Present','Absent','Late','Leave','Trial'],s.attendance)}</select>`,btn('History',`attendanceHistory('${s.id}')`,'small')]))+`<div class="note">Attendance statuses are separate; configure whether Late counts as attended in Settings.</div>`);
 function attendanceHistory(id){modal('Attendance history',(studentById(id)?person(studentById(id)):'')+table(['Session','Status','Marked by'],[['30 Sep · 17:00',badge('Present'),'Meera'],['28 Sep · 17:00',badge('Absent'),'Meera'],['26 Sep · 17:00',badge('Present'),'Meera']])+btn('Preview absence update',"messagePreview('Absence update')"))}
 pages.skills=skillsPage;
 let plans=[{name:'Children’s gymnastics',price:4000,duration:'Monthly'},{name:'Adult gymnastics',price:4500,duration:'Monthly'},{name:'Calisthenics',price:3500,duration:'Monthly'},{name:'Personal training',price:1200,duration:'Single session'}];
-pages.fees=()=>head('Fees & renewals','Every payment, accounted for.','Configurable packages, invoices, receipts and renewal follow-up.',btn('Export ledger',"exportCSV('fees')")+btn('Add fee plan',"form('programme','Configure fee plan',field('Programme','name')+field('Price (₹)','price','number')+select('Duration','duration',['Monthly','Quarterly','Half-yearly','Yearly','Personal training','Single session']))",'primary'))+stats([['Assessed charges','₹3,36,000','84 accounts × ₹4,000'],['Collected','₹2,88,000','Payments recorded'],['Outstanding',rupees(students.reduce((sum,s)=>sum+invoiceTotals(s.id).outstanding,0)),'After applied discounts'],['Renewals due','12','In the next 7 days']])+`<div class="tabs">${['Ledger','Fee plans','Renewals'].map(x=>btn(x,`tab='${x}';renderContent()`,(tab||'Ledger')===x?'selected':'')).join('')}</div>`+(tab==='Fee plans'?`<div class="mini-grid">${plans.map(p=>card(esc(p.name),`<h1>₹${Number(p.price).toLocaleString('en-IN')}</h1><p>${p.duration}</p>${badge('Configurable')}<p>Admission fee and GST are configured separately.</p>`)).join('')}</div>`:card(tab==='Renewals'?'Renewal queue':'Student fee ledger',toolbar('Search student, level, batch or ID')+table(['Student','Plan','Status','Outstanding',''],feeLedgerRows().map(s=>[person(s),'Monthly · ₹4,000',badge(s.fee),rupees(invoiceTotals(s.id).outstanding),btn('Invoice / payment',`invoice('${s.id}')`,'small')]))+feeLedgerMore()))+`<div class="note">Connect a payment gateway to collect online payments.</div>`;
+pages.fees=()=>head('Fees & renewals','Every payment, accounted for.','Configurable packages, invoices, receipts and renewal follow-up.',btn('Export ledger',"exportCSV('fees')")+(adminOnly()?btn('Add pricing plan',"planEditor()",'primary'):''))+stats([['Assessed charges',rupees(students.reduce((sum,s)=>sum+invoiceTotals(s.id).charge,0)),'Current invoices'],['Collected',rupees(students.reduce((sum,s)=>sum+invoiceTotals(s.id).paid,0)),'Payments recorded'],['Outstanding',rupees(students.reduce((sum,s)=>sum+invoiceTotals(s.id).outstanding,0)),'After applied discounts'],['Renewals due','12','In the next 7 days']])+`<div class="tabs">${['Ledger','Fee plans','Renewals'].map(x=>btn(x,`tab='${x}';renderContent()`,(tab||'Ledger')===x?'selected':'')).join('')}</div>`+(tab==='Fee plans'?`<div class="mini-grid">${feePlans().filter(p=>p.active).map(p=>card(esc(p.name),`<h2>${rupees(p.price)}</h2><p>${esc(p.programme)} · ${esc(p.duration)}</p><p>First invoice: ${rupees(grossPlan(p))}</p>${adminOnly()?btn('Edit pricing',`planEditor('${p.id}')`,'small'):''}`)).join('')}</div>`:card(tab==='Renewals'?'Renewal queue':'Student fee ledger',toolbar('Search student, level, batch or ID')+table(['Student','Plan','Status','Outstanding',''],feeLedgerRows().map(s=>[person(s),esc(paymentPlanFor(s.id).name)+' · '+rupees(invoiceTotals(s.id).charge),badge(s.fee),rupees(invoiceTotals(s.id).outstanding),btn('Invoice / payment',`invoice('${s.id}')`,'small')]))+feeLedgerMore()))+`<div class="note">Connect a payment gateway to collect online payments.</div>`;
 nav.splice(9,0,['engagement','↗','Engagement hub']);
 let journeys=[['Trial-to-enrolment','Trial booked','Confirmation → 24-hour reminder → outcome follow-up','Trial families',true],['Welcome journey','Enrolment confirmed','Welcome → batch details → first-week check-in','New students',true],['Attendance recovery','3 consecutive absences','Parent check-in → staff review → return confirmation','At-risk attendance',false],['Renewal journey','7 days before expiry','Renewal reminder → due-date check → front-desk task','Renewals due',true],['Birthday celebration','Birthday approaching','Optional greeting → celebration invitation','Birthday month',false],['Milestone celebration','Coach approves achievement','Progress update → parent acknowledgement','Recently achieved',true],['Inactive-lead reactivation','30 days without enrolment','Relevant programme invite → staff callback','Inactive leads',false],['Referral invitation','Eligible active family','Share invitation → trial → enrolment validation','Active families',false]];
 pages.engagement=()=>head('Engagement layer','Keep every family connected.','Segment your audience, build journeys and follow through on the response.',btn('Create campaign',"campaignForm()",'primary'))+stats([['Active journeys',journeys.filter(j=>j[4]).length,'Configured journeys'],['Renewal audience','12','Eligible contacts'],['Birthday audience','4','Birthdays this month'],['Staff follow-ups','7','Awaiting a human response']])+`<div class="tabs">${['Journeys','Audience segments','Campaigns','Referrals','Inbox'].map(x=>btn(x,`tab='${x}';renderContent()`,(tab||'Journeys')===x?'selected':'')).join('')}</div>`+engageBody();
@@ -747,8 +750,8 @@ function parentPrefs(){modal('Family preferences',`${['Operational WhatsApp upda
 pages.reports=()=>head('Reports & insights','Make the next decision clearer.','Filter by programme, batch, coach and reporting period.',btn('Print / save PDF',"window.print()")+btn('Export CSV',"exportCSV('students')",'primary'))+`<div class="toolbar"><select aria-label="Report programme">${options(['All programmes',"Children’s gymnastics",'Adult gymnastics','Calisthenics'])}</select><select aria-label="Report period">${options(['October 2026','September 2026'])}</select>${btn('Apply filters',"toast('Report view selected.')")}</div>`+stats([['Admissions','18','This month'],['Collection rate','85.7%','₹2,88,000 / ₹3,36,000'],['Average attendance','87.5%','This week'],['Enquiry conversion','30%','18 / 60 in same cohort']])+`<div class="grid equal">${card('Attendance by programme',`<div class="bars">${[['Children’s gymnastics',90],['Adult gymnastics',84],['Calisthenics',88],['Personal training',95]].map(([l,v])=>`<div class="barrow"><span>${l}</span><div class="track"><div class="fill" style="width:${v}%"></div></div><span>${v}%</span></div>`).join('')}</div>`)}${card('Available report views',table(['Report','Includes'],[['Student & batch','Attendance, capacity, waitlist'],['Coach','Working hours, leave, workload'],['Fees','Collections, dues, refunds, renewals'],['Progress','Skills by level and coach'],['Engagement','Lead conversion, reminder outcomes, campaign signals']]))}</div>`;
 pages.integrations=()=>head('Integrations','A connected system, when you’re ready.','Review each connection’s purpose, data ownership and fallback.')+`<div class="grid equal">${[['WhatsApp Business API','Templates, reminders, campaign activity and replies','Dedicated number, permission and approved templates required.'],['Payment gateway','Payment links, verified transaction events and receipts','Choose provider and confirm refund and tax workflows.'],['Website & forms','New enquiries, trial requests and source attribution','Map consent and source fields into the student journey.'],['Future tools','Extension points for additional branches and tools','Define master record ownership and matching rules.']].map(([n,b,d])=>card(n,`${badge('Not connected')}<p>${b}</p><p>${d}</p>${btn('View data mapping',`mapping('${n}')`,'small')}`)).join('')}</div>`;
 function mapping(n){modal(n+' · Proposed mapping',table(['Incoming field','Centre record'],[['External record ID','Source record reference'],['Phone / email','Duplicate-match candidate'],['Student / lead details','Profile or enquiry'],['Timestamp / event type','History and audit record']])+`<div class="note">Use a manual CSV import when the source has no supported API. Review duplicate matches before merging.</div>${btn('Check connection',"toast('Connection required before syncing records.')")}`)}
-pages.settings=()=>head('Settings & access','Set the rules for your centre.','Programmes, privacy, permissions and operations.',btn('Save settings',"log('Settings saved for this session')",'primary'))+`<div class="tabs">${['Centre','Master data','Roles','Consent & security','Audit & backup','Decisions'].map(x=>btn(x,`tab='${x}';renderContent()`,(tab||'Centre')===x?'selected':'')).join('')}</div>`+settingsBody();
-function settingsBody(){if(tab==='Master data')return masterDataPage();if(tab==='Roles')return card('Role-based access design',table(['Capability','Admin','Front desk','Coach','Parent'],[['Student records','Full','Operational','Assigned only','Own child'],['Fees & payments','Full','Manage','No','Own account'],['Skills & attendance','Full','View','Assigned batches','Own child'],['Health notes','Restricted','Emergency access','Need-to-know','Own child'],['Public media approval','Approve','Request','Request','Consent only'],['Settings & audit','Full','No','No','No']]))+`<div class="note">Connect identity management to enforce these access policies.</div>`;if(tab==='Consent & security')return card('Privacy and operational safeguards',`${['Communication and media consent stored separately','Restrict child and parent records by role','Audit sensitive record changes','Backups with recovery testing','Export access limited to authorised staff','Late counts as attended'].map(x=>`<label class="checkrow"><input type="checkbox" checked>${x}</label>`).join('')}<label class="checkrow">Repeated absence threshold <input type="number" value="3" min="1" style="width:75px"></label>`);if(tab==='Audit & backup')return card('Session audit trail',table(['Action','Scope'],audit.map(x=>[esc(x),'This browser session'])))+card('Backup & recovery',`<p>Connect storage to configure scheduled backups, retention rules and recovery.</p>${btn('Export records',"exportCSV('students')")}${btn('Reload workspace',"location.reload()")}`);if(tab==='Decisions')return card('Configuration checklist',table(['Decision','Current position'],[['Batch count and capacity','Approx. 12 × 8; validate timetable'],['Coach split / payroll','4 full-time + 6 part-time; payroll undecided'],['Parent access','Parent portal available'],['Payment provider','To confirm'],['Attendance capture','Manual mobile attendance'],['Media consent','Separate private / public approval'],['Branches','Single centre; additional branches configurable'],['Six-level curriculum','Detailed prerequisites to confirm'],['Fee / timetable migration','Source records and mapping to confirm']])) ;return `<div class="grid equal">${card('Centre details',`<div class="formgrid"><label class="wide">Centre name<input value="One Dream Gymnastics & Calisthenics Fitness"></label><label>Branch<input value="Main centre"></label><label>Timezone<select><option>Asia/Kolkata</option></select></label><label>Admission fee<input type="number" value="0"></label><label>GST rate (%)<input type="number" value="0"></label></div>`)}${card('Programmes & package durations',`<p>Children’s gymnastics · Adult gymnastics · Calisthenics · Personal training · ADHD-focused development · Fitness / weight loss</p><p>Monthly · Quarterly · Half-yearly · Yearly · Personal training · Single-session</p><div class="note">Fees are configurable by programme, duration and session type. No clinical outcomes are assumed.</div>`)}</div>`}
+pages.settings=()=>head('Settings & access','Set the rules for your centre.','Programmes, privacy, permissions and operations.','')+`<div class="tabs">${['Master data','Roles','Consent & security','Audit & backup','Decisions'].map(x=>btn(x,`tab='${x}';renderContent()`,(tab||'Master data')===x?'selected':'')).join('')}</div>`+settingsBody();
+function settingsBody(){if(!tab||tab==='Master data')return masterDataPage();if(tab==='Roles')return card('Role-based access design',table(['Capability','Admin','Front desk','Coach','Parent'],[['Student records','Full','Operational','Assigned only','Own child'],['Fees & payments','Full','Manage','No','Own account'],['Skills & attendance','Full','View','Assigned batches','Own child'],['Health notes','Restricted','Emergency access','Need-to-know','Own child'],['Public media approval','Approve','Request','Request','Consent only'],['Settings & audit','Full','No','No','No']]))+`<div class="note">Connect identity management to enforce these access policies.</div>`;if(tab==='Consent & security')return card('Privacy and operational safeguards',`${['Communication and media consent stored separately','Restrict child and parent records by role','Audit sensitive record changes','Backups with recovery testing','Export access limited to authorised staff','Late counts as attended'].map(x=>`<label class="checkrow"><input type="checkbox" checked>${x}</label>`).join('')}<label class="checkrow">Repeated absence threshold <input type="number" value="3" min="1" style="width:75px"></label>`);if(tab==='Audit & backup')return card('Session audit trail',table(['Action','Scope'],audit.map(x=>[esc(x),'This browser session'])))+card('Backup & recovery',`<p>Connect storage to configure scheduled backups, retention rules and recovery.</p>${btn('Export records',"exportCSV('students')")}${btn('Reload workspace',"location.reload()")}`);if(tab==='Decisions')return card('Configuration checklist',table(['Decision','Current position'],[['Batch count and capacity','Approx. 12 × 8; validate timetable'],['Coach split / payroll','4 full-time + 6 part-time; payroll undecided'],['Parent access','Parent portal available'],['Payment provider','To confirm'],['Attendance capture','Manual mobile attendance'],['Media consent','Separate private / public approval'],['Branches','Single centre; additional branches configurable'],['Six-level curriculum','Detailed prerequisites to confirm'],['Fee / timetable migration','Source records and mapping to confirm']])) ;return `<div class="grid equal">${card('Centre details',`<div class="formgrid"><label class="wide">Centre name<input value="One Dream Gymnastics & Calisthenics Fitness"></label><label>Branch<input value="Main centre"></label><label>Timezone<select><option>Asia/Kolkata</option></select></label><label>Admission fee<input type="number" value="0"></label><label>GST rate (%)<input type="number" value="0"></label></div>`)}${card('Programmes & package durations',`<p>Children’s gymnastics · Adult gymnastics · Calisthenics · Personal training · ADHD-focused development · Fitness / weight loss</p><p>Monthly · Quarterly · Half-yearly · Yearly · Personal training · Single-session</p><div class="note">Fees are configurable by programme, duration and session type. No clinical outcomes are assumed.</div>`)}</div>`}
 // Extend demo form handling without backend writes.
 const baseSaveForm=saveForm;saveForm=function(e,k){
 if(k==='campaign'){e.preventDefault();$('#modal').close();log('Campaign draft saved for this session.');return}baseSaveForm(e,k)};
@@ -778,29 +781,238 @@ function conversationTable(list){return table(['Family / enquiry','Latest messag
 function openConversation(i){let c=conversations[i];modal(c.name,`<div class="conversation-meta">${channelIcon(c.channel)}<div><b>${c.channel} · ${c.topic}</b><p>${c.child} · ${c.source}</p></div></div><div class="chat-date">TODAY · ${c.time}</div><div class="chat-bubble">${esc(c.message)}</div><div class="next-action"><b>Next action</b><p>${c.next}</p><small>${c.owner}</small></div><label>Response<textarea id="responseDraft" rows="3" style="width:100%;margin-top:8px" placeholder="Write a response for the family…"></textarea></label><div class="modalfoot">${btn('Save response draft',"log('Response draft retained for this session')")}${btn('Review channel setup',"$('#modal').close();location.hash='integrations'",'primary')}</div>`)}
 
 /* Demo rewards ledger: one whole point is one rupee of invoice credit. */
+/* Central configuration. Identifiers remain stable when display fields change. */
+const seedBatches=batches.map(batch=>({...batch}));
+const seedCoaches=coaches.slice();
+const weekdays=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+const billingCycles=['Single session','Monthly','Quarterly','Half-yearly','Yearly'];
+const centreDefaults={name:'One Dream Gymnastics & Calisthenics Fitness',branch:'Main centre',timezone:'Asia/Kolkata',admission:0,gst:0};
+const openingPlans=[
+ {id:'plan-1',name:'Children’s gymnastics',programme:'Children’s gymnastics',price:4000,duration:'Monthly'},
+ {id:'plan-2',name:'Adult gymnastics',programme:'Adult gymnastics',price:4500,duration:'Monthly'},
+ {id:'plan-3',name:'Calisthenics',programme:'Calisthenics',price:3500,duration:'Monthly'},
+ {id:'plan-4',name:'Personal training',programme:'Personal training',price:1200,duration:'Single session'}
+].map(plan=>({...plan,admission:0,gst:0,active:true}));
+const adminSections=['Centre','Students','Coaches','Programmes','Batches','Pricing','Skills'];
+const adminOnly=()=>role==='Admin';
+
+function centreConfig() { return {...centreDefaults,...masters.centre}; }
+function allProgrammes(data=masters) {
+ const base=programmeOptions.map((name,i)=>({id:'programme-'+i,name,description:'',active:true}));
+ const ids=new Set(base.map(record=>record.id));
+ return [...base.map(record=>data.programmes[record.id]||record),...Object.values(data.programmes).filter(record=>!ids.has(record.id))];
+}
+function activeProgrammes() { return allProgrammes().filter(p=>p.active).map(p=>p.name); }
+function feePlans(data=masters) {
+ const ids=new Set(openingPlans.map(record=>record.id));
+ return [...openingPlans.map(record=>data.plans[record.id]||record),...Object.values(data.plans).filter(record=>!ids.has(record.id))];
+}
+function masterBatches(data=masters) {
+ const ids=new Set(seedBatches.map(b=>b.id));
+ return [...seedBatches.map(b=>({name:b.level,programme:'Children’s gymnastics',end:nextTime(b.time),active:true,...b,...data.batches[b.id]})),
+ ...Object.values(data.batches).filter(row=>!ids.has(row.id))];
+}
+function nextTime(time) {
+ const [h,m]=time.split(':').map(Number);
+ return String(Math.min(23,h+1)).padStart(2,'0')+':'+String(m).padStart(2,'0');
+}
+function syncOperations() {
+ coaches.splice(0,coaches.length,...seedCoaches,...masters.coachKeys);
+ batches.splice(0,batches.length,...masterBatches());
+ const label=$('.centre-label');
+ if(label) label.textContent=centreConfig().branch;
+}
+function batchOccupancy(id,state=rewards) {
+ const ids=new Set(students.filter(s=>s.batch===id&&s.status==='Active').map(s=>s.id));
+ for (const student of Object.values(state.enrolled)) if(student.batch===id&&!studentById(student.id)&&student.status==='Active') ids.add(student.id);
+ return ids.size;
+}
+function activeBatches() { return batches.filter(b=>b.active); }
+function cleanText(data,key,max,required=true) {
+ const text=String(data.get(key)??'').trim();
+ if (text.length>max || required&&!text) throw Error('Enter a valid '+key+'.');
+ return text;
+}
+function integerSetting(data,key,min,max) {
+ const val=String(data.get(key)??'');
+ const n=Number(val);
+ if (!/^\d+$/.test(val)||n<min||n>max) throw Error('Check the '+key+' value.');
+ return n;
+}
+function settingsInput(title,name,value,{type='text',max=80,min=0}={}) {
+ return `<label>${title}<input name="${name}" type="${type}" value="${esc(value)}" ${type==='number'?`min="${min}" max="${max}" step="1"`:`maxlength="${max}"`} required></label>`;
+}
+function saveCentreSettings(event) {
+ return saveMaster(event,adminOnly,(data,form)=>{
+  const timezone=form.get('timezone');
+  if(!['Asia/Kolkata','Asia/Dubai','Europe/London','UTC'].includes(timezone)) throw Error('Choose a timezone.');
+  data.centre={name:cleanText(form,'name',100),branch:cleanText(form,'branch',60),timezone,admission:integerSetting(form,'admission',0,1000000),gst:integerSetting(form,'gst',0,100)};
+ },()=>toast('Centre settings saved.'));
+}
+function editCentreSettings() {
+ if(!adminOnly())return;
+ const c=centreConfig();
+ masterForm('Centre & billing defaults',`<div class="formgrid">
+ ${settingsInput('Centre name','name',c.name,{max:100})}
+ ${settingsInput('Branch name','branch',c.branch,{max:60})}
+ <label>Timezone<select name="timezone">${options(['Asia/Kolkata','Asia/Dubai','Europe/London','UTC'],c.timezone)}</select></label>
+ ${settingsInput('Default admission fee (₹)','admission',c.admission,{type:'number',max:1000000})}
+ ${settingsInput('Default tax (%)','gst',c.gst,{type:'number',max:100})}</div>
+ <p>Billing defaults prefill new plans. Existing plans and invoices keep their saved amounts.</p>`,'saveCentreSettings(event)');
+}
+function addCoachMaster() {
+ if(!adminOnly())return;
+ masterForm('Add coach',`<div class="formgrid">
+ ${settingsInput('Coach name','name','')}
+ <label>Employment type<select name="type">${options(coachTypes)}</select></label>
+ ${settingsInput('Hours per week','hours',24,{type:'number',max:168})}
+ <label>Speciality<input name="speciality" maxlength="80" placeholder="e.g. Beginner gymnastics"></label>
+ </div>${photoInputs({name:'Coach'},false)}`,'saveNewCoach(event)','Add coach');
+}
+function saveNewCoach(event) {
+ return saveMaster(event,adminOnly,(data,form,photo)=>{
+   const key='coach-'+crypto.randomUUID(), id=coachId(seedCoaches.length+data.coachKeys.length);
+   const type=form.get('type');
+   if(!coachTypes.includes(type)) throw Error('Choose an employment type.');
+   data.coachKeys.push(key);
+   data.coaches[id]={name:checkedName(form),type,hours:integerSetting(form,'hours',0,168),speciality:cleanText(form,'speciality',80,false),photo:photo||''};
+ },()=>toast('Coach added and available for batch assignment.'));
+}
+function programmeEditor(id='') {
+ if(!adminOnly())return;
+ const p=allProgrammes().find(row=>row.id===id)||{name:'',description:'',active:true};
+ const nameField=id?`<label>Programme name<input value="${esc(p.name)}" readonly></label>`:settingsInput('Programme name','name','');
+ masterForm(id?'Edit programme':'Add programme',`<div class="formgrid">${nameField}
+ <label>Status<select name="state">${options(['Active','Archived'],p.active?'Active':'Archived')}</select></label>
+ <label class="wide">Description<textarea name="description" maxlength="300">${esc(p.description)}</textarea></label></div>
+ ${id?'<p>Programme names stay fixed once created so linked batches, fee plans and student records keep their reference.</p>':''}`,`saveProgramme(event,'${id}')`,id?'Save programme':'Add programme');
+}
+function saveProgramme(event,id) {
+ return saveMaster(event,adminOnly,(data,form)=>{
+  const found=allProgrammes(data).find(p=>p.id===id);
+  const name=found?.name||checkedName(form);
+  if(allProgrammes(data).some(p=>p.id!==id&&p.name.toLowerCase()===name.toLowerCase())) throw Error('That programme already exists.');
+  const key=id||'programme-'+crypto.randomUUID(), active=form.get('state')==='Active';
+  if(!active&&masterBatches(data).some(b=>b.programme===name&&b.active)) throw Error('Archive or move the active batches before archiving this programme.');
+  data.programmes[key]={id:key,name,description:cleanText(form,'description',300,false),active};
+ },()=>toast('Programme saved.'));
+}
+function batchDetail(id='') {
+ if(!adminOnly())return;
+ const old=batches.find(row=>row.id===id);
+ const b=old||{name:'',programme:activeProgrammes()[0],level:levels[0],coach:coaches[0],capacity:8,days:'Mon · Wed · Fri',time:'17:00',end:'18:00',active:true};
+ const occupied=id?batchOccupancy(id):0;
+ masterForm(old?'Edit batch · '+id:'Add batch',`<div class="formgrid">
+ ${settingsInput('Batch name','name',b.name)}
+ <label>Programme<select name="programme">${options([...new Set([...activeProgrammes(),b.programme])].filter(Boolean),b.programme)}</select></label>
+ <label>Level<select name="level">${options(levels,b.level)}</select></label>
+ <label>Coach<select name="coach">${coachChoices(b.coach)}</select></label>
+ ${settingsInput('Seat capacity','capacity',b.capacity,{type:'number',min:Math.max(1,occupied),max:1000})}
+ <label>Status<select name="state">${options(['Active','Archived'],b.active?'Active':'Archived')}</select></label>
+ <label>Start time<input name="time" type="time" required value="${esc(b.time)}"></label>
+ <label>End time<input name="end" type="time" required value="${esc(b.end)}"></label>
+ <fieldset class="wide admin-days"><legend>Training days</legend>${weekdays.map(day=>`<label><input type="checkbox" name="days" value="${day}" ${b.days.includes(day)?'checked':''}>${day}</label>`).join('')}</fieldset></div>
+ <p>${occupied} active enrolments. Archived batches are unavailable for new enrolments.</p>`,`saveBatchMaster(event,'${id}')`,old?'Save batch':'Add batch');
+}
+function saveBatchMaster(event,id) {
+ return saveMaster(event,adminOnly,(data,form)=>{
+  const days=weekdays.filter(day=>form.getAll('days').includes(day)), time=form.get('time'), end=form.get('end');
+  const active=form.get('state')==='Active', programme=form.get('programme'), level=form.get('level'), coach=form.get('coach');
+  const capacity=integerSetting(form,'capacity',1,1000), occupied=id?batchOccupancy(id):0;
+  if(!days.length||!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time)||!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(end)||end<=time) throw Error('Select training days and an end time after the start time.');
+  if(!allProgrammes(data).some(p=>p.name===programme&&(!active||p.active))||!levels.includes(level)||![...seedCoaches,...data.coachKeys].includes(coach)) throw Error('Select a valid programme, level and coach.');
+  if(capacity<occupied) throw Error('Capacity cannot be below active enrolment.');
+  if(!active&&occupied) throw Error('Move active students before archiving the batch.');
+  const existing=masterBatches(data);
+  if(active&&existing.some(b=>b.id!==id&&b.active&&b.coach===coach&&days.some(day=>b.days.includes(day))&&time<b.end&&b.time<end)) throw Error('This coach is already assigned to an overlapping configured batch.');
+  const next=Math.max(0,...existing.map(b=>Number(b.id.slice(1))||0))+1, key=id||'B'+String(next).padStart(2,'0');
+  data.batches[key]={id:key,name:cleanText(form,'name',80),programme,level,coach,capacity,days:days.join(' · '),time,end,active,filled:occupied};
+ },()=>toast('Batch saved.'));
+}
+function planEditor(id='') {
+ if(!adminOnly())return;
+ const centre=centreConfig();
+ const p=feePlans().find(row=>row.id===id)||{name:'',programme:activeProgrammes()[0],price:0,admission:centre.admission,gst:centre.gst,duration:'Monthly',active:true};
+ masterForm(id?'Edit pricing plan':'Add pricing plan',`<div class="formgrid">
+ ${settingsInput('Plan name','name',p.name)}
+ <label>Programme<select name="programme">${options([...new Set([...activeProgrammes(),p.programme])].filter(Boolean),p.programme)}</select></label>
+ <label>Billing cycle<select name="duration">${options(billingCycles,p.duration)}</select></label>
+ ${settingsInput('Tuition price (₹)','price',p.price,{type:'number',max:1000000})}
+ ${settingsInput('One-time admission fee (₹)','admission',p.admission,{type:'number',max:1000000})}
+ ${settingsInput('Tax (%)','gst',p.gst,{type:'number',max:100})}
+ <label>Status<select name="state">${options(['Active','Archived'],p.active?'Active':'Archived')}</select></label></div>
+ <p>A new admission keeps the plan amounts saved on its first invoice. Editing a plan doesn’t revise issued invoices.</p>`,`savePricingPlan(event,'${id}')`,id?'Save pricing':'Add pricing plan');
+}
+function savePricingPlan(event,id) {
+ return saveMaster(event,adminOnly,(data,form)=>{
+  const programme=form.get('programme'),duration=form.get('duration'),active=form.get('state')==='Active';
+  if(!billingCycles.includes(duration)||!allProgrammes(data).some(p=>p.name===programme&&(!active||p.active))) throw Error('Select a valid programme and billing cycle.');
+  const key=id||'plan-'+crypto.randomUUID();
+  data.plans[key]={id:key,name:checkedName(form),programme,duration,price:integerSetting(form,'price',0,1000000),admission:integerSetting(form,'admission',0,1000000),gst:integerSetting(form,'gst',0,100),active};
+ },()=>toast('Pricing plan saved.'));
+}
+function grossPlan(plan) { return plan.price+plan.admission+Math.round((plan.price+plan.admission)*plan.gst/100); }
+function paymentPlanFor(id,state=rewards) {
+ return state.enrolled[id]?.pricing || studentById(id)?.pricing || {name:'Legacy monthly plan',price:monthlyCharge,admission:0,gst:0,duration:'Monthly'};
+}
+function enrolmentPricingOptions(programme) {
+ return '<option value="">Choose a pricing plan</option>'+feePlans().filter(plan=>plan.active&&plan.programme===programme)
+  .map(plan=>`<option value="${plan.id}">${esc(plan.name)} · ${esc(plan.duration)} · ${rupees(grossPlan(plan))}</option>`).join('');
+}
+function enrolmentBatchOptions(programme) {
+ return '<option value="">Choose a batch</option>'+activeBatches().filter(b=>b.programme===programme)
+  .map(b=>`<option value="${b.id}">${esc(b.name)} · ${b.id} · ${b.time} · ${Math.max(0,b.capacity-batchOccupancy(b.id))} seats</option>`).join('');
+}
+function updateEnrolmentChoices(form) {
+ form.elements.batch.innerHTML=enrolmentBatchOptions(form.elements.programme.value);
+ form.elements.pricing.innerHTML=enrolmentPricingOptions(form.elements.programme.value);
+}
+function masterAdminBlock(section,search,matches) {
+ if(section==='Centre'){
+   const c=centreConfig();
+   return card('Centre & billing defaults',table(['Setting','Current value'],[
+    ['Centre name',esc(c.name)],['Branch',esc(c.branch)],['Timezone',esc(c.timezone)],['Default admission fee',rupees(c.admission)],['Default tax',c.gst+'%']
+   ]),btn('Edit centre settings',"editCentreSettings()",'primary'));
+ }
+ if(section==='Programmes')return card('Programme settings',search+table(['Programme','Description','Status',''],
+   allProgrammes().filter(p=>matches(p.name,p.description)).map(p=>[esc(p.name),esc(p.description||'—'),badge(p.active?'Active':'Archived'),btn('Edit programme',`programmeEditor('${p.id}')`,'small')])),btn('Add programme',"programmeEditor()",'primary'));
+ if(section==='Batches')return card('Batch settings',search+table(['Batch','Programme / level','Coach','Schedule','Enrolment','Status',''],
+   batches.filter(b=>matches(b.name,b.id,b.level,b.programme,coachLabel(b.coach))).map(b=>[
+   esc(b.name)+'<small>'+b.id+'</small>',esc(b.programme)+'<small>'+esc(b.level)+'</small>',esc(coachLabel(b.coach)),esc(b.days)+'<small>'+b.time+'–'+b.end+'</small>',
+   batchOccupancy(b.id)+' / '+b.capacity,badge(b.active?'Active':'Archived'),btn('Edit batch',`batchDetail('${b.id}')`,'small')])),btn('Add batch',"batchDetail()",'primary'));
+ return card('Pricing plans',search+table(['Plan','Programme / cycle','Tuition','Admission','Tax','First invoice','Status',''],
+   feePlans().filter(p=>matches(p.name,p.programme,p.duration)).map(p=>[
+    esc(p.name),esc(p.programme)+'<small>'+esc(p.duration)+'</small>',rupees(p.price),rupees(p.admission),p.gst+'%',rupees(grossPlan(p)),badge(p.active?'Active':'Archived'),btn('Edit pricing',`planEditor('${p.id}')`,'small')])),btn('Add pricing plan',"planEditor()",'primary'));
+}
+
 const masterKey = 'one-dream-masters-v1';
 const skillStates = ['Not started','In progress','Practising','Achieved','Needs improvement'];
 const coachTypes = ['Full-time','Part-time'];
 const originalSkills = ['Jumps','Plank','Pencil hold','Back bend','Candle stand hold','Handstand','Front split','Back roll','Front roll split','Back roll split','Forward roll','Balance hold'];
 const sampleSkillStates = ['Achieved','Achieved','Achieved','Practising','Achieved','In progress','Needs improvement','Not started','Achieved','Achieved','Achieved','Achieved'];
-const blankMasters = () => ({students:{},coaches:{},skills:{},assessments:{}});
+const blankMasters = () => ({students:{},coaches:{},skills:{},assessments:{},batches:{},plans:{},programmes:{},centre:{},coachKeys:[]});
 function loadMasters() {
   const raw = localStorage.getItem(masterKey);
   const saved = raw ? JSON.parse(raw) : blankMasters();
   if (!saved?.students || !saved.coaches || !saved.skills || !saved.assessments) throw new Error('Master data could not be loaded.');
-  return saved;
+  return {...blankMasters(),...saved};
 }
 let masters;
 try { masters = loadMasters(); } catch { masters = blankMasters(); }
-let masterSection = 'Students';
+let masterSection = 'Centre';
 let masterSearch = '';
 const canEditProfiles = () => role === 'Admin' || role === 'Front desk';
 const canEditSkills = () => role === 'Admin' || role === 'Coach';
 
 function refreshMasterProfiles() {
+  syncOperations();
   for (const student of students) {
     const edited = masters.students[student.id];
     if (edited?.name) student.name = edited.name;
+    if (student.batch) {
+      const batch=batches.find(record=>record.id===(edited?.batch||student.batch));
+      if(batch) Object.assign(student,{batch:batch.id,coach:batch.coach,programme:batch.programme,level:batch.level});
+    }
   }
 }
 window.addEventListener('storage', event => {
@@ -866,7 +1078,7 @@ async function prepareProfilePhoto(file) {
 function coachId(index) { return 'CO-'+(index+1); }
 function coachInfo(index) {
   const id = coachId(index);
-  return {id,name:coaches[index],type:index<4?'Full-time':'Part-time',hours:index<4?30:12,...masters.coaches[id]};
+  return {id,name:coaches[index],type:index<4?'Full-time':'Part-time',hours:index<4?30:12,speciality:'',...masters.coaches[id]};
 }
 function coachLabel(key) {
   const index = coaches.indexOf(key);
@@ -899,13 +1111,16 @@ function checkedName(data) {
 function editStudent(id) {
   const student = studentById(id);
   if (!student || !canEditProfiles()) return;
-  masterForm('Edit student profile',`<div class="formgrid"><label>Student name<input name="name" required maxlength="80" value="${esc(student.name)}"></label></div>`+
+  masterForm('Edit student profile',`<div class="formgrid"><label>Student name<input name="name" required maxlength="80" value="${esc(student.name)}"></label><label>Batch<select name="batch">${activeBatches().filter(b=>b.programme===student.programme||b.id===student.batch).map(b=>`<option value="${b.id}" ${b.id===student.batch?'selected':''}>${esc(b.name)} · ${b.id}</option>`).join('')}</select></label></div>`+
     photoInputs(student,!!masters.students[id]?.photo),`saveStudentMaster(event,'${id}')`);
 }
 function saveStudentMaster(event,id) {
   return saveMaster(event,canEditProfiles,(saved,data,photo)=>{
     if (!studentById(id)) throw new Error('Student was not found.');
-    saved.students[id]={...saved.students[id],name:checkedName(data),...(photo!==undefined?{photo}:{})};
+    const student=studentById(id), target=batches.find(b=>b.id===data.get('batch'));
+    const moving=target&&target.id!==student.batch;
+    if(moving&&(!target.active||target.programme!==student.programme||batchOccupancy(target.id)>=target.capacity)) throw Error('Choose an active batch with a free seat in the student’s programme.');
+    saved.students[id]={...saved.students[id],name:checkedName(data),...(moving?{batch:target.id}:{}),...(photo!==undefined?{photo}:{})};
   },()=>toast('Student profile saved.'));
 }
 function editCoach(index) {
@@ -914,14 +1129,14 @@ function editCoach(index) {
   masterForm('Edit coach profile',`<div class="formgrid">
     <label>Coach name<input name="name" required maxlength="80" value="${esc(coach.name)}"></label>
     <label>Employment type<select name="type">${options(coachTypes,coach.type)}</select></label>
-    <label>Hours per week<input type="number" name="hours" required min="0" max="168" value="${coach.hours}"></label>
+    <label>Hours per week<input type="number" name="hours" required min="0" max="168" value="${coach.hours}"></label><label class="wide">Speciality<input name="speciality" maxlength="80" value="${esc(coach.speciality)}"></label>
     </div>`+photoInputs(coach,!!coach.photo),`saveCoachMaster(event,${index})`);
 }
 function saveCoachMaster(event,index) {
   return saveMaster(event,canEditProfiles,(saved,data,photo)=>{
     const hours=Number(data.get('hours')), type=data.get('type'), id=coachId(index);
     if (!coaches[index] || !coachTypes.includes(type) || !Number.isInteger(hours) || hours<0 || hours>168) throw new Error('Check the employment type and hours.');
-    saved.coaches[id]={...saved.coaches[id],name:checkedName(data),type,hours,...(photo!==undefined?{photo}:{})};
+    saved.coaches[id]={...saved.coaches[id],name:checkedName(data),type,hours,speciality:cleanText(data,'speciality',80,false),...(photo!==undefined?{photo}:{})};
   },()=>toast('Coach profile saved.'));
 }
 function skillRecords(data=masters) {
@@ -1006,13 +1221,14 @@ function masterDataPage() {
   if (role!=='Admin') return card('Master data','<p>Use the Admin view to manage master data.</p>');
   const query=masterSearch.trim().toLowerCase();
   const matches=(...parts)=>parts.join(' ').toLowerCase().includes(query);
-  const tabs=`<div class="tabs">${['Students','Coaches','Skills'].map(section=>btn(section,`openMasterSection('${section}')`,section===masterSection?'selected':'')).join('')}</div>`;
+  const tabs=`<div class="tabs">${adminSections.map(section=>btn(section,`openMasterSection('${section}')`,section===masterSection?'selected':'')).join('')}</div>`;
   const search=`<div class="toolbar"><input type="search" aria-label="Search master data" value="${esc(masterSearch)}" placeholder="Search ${masterSection.toLowerCase()}" oninput="masterSearch=this.value;renderContent()"></div>`;
+  if (['Centre','Programmes','Batches','Pricing'].includes(masterSection)) return tabs+masterAdminBlock(masterSection,search,matches);
   if (masterSection==='Students') return tabs+card('Student master data',search+table(['Student','Programme','Batch',''],
-    students.filter(s=>matches(s.name,s.id,s.programme,s.batch)).map(s=>[person(s),esc(s.programme),esc(s.batch),btn('Edit profile',`editStudent('${s.id}')`,'small')])));
-  if (masterSection==='Coaches') return tabs+card('Coach master data',search+table(['Coach','Employment type','Hours / week',''],
+    students.filter(s=>matches(s.name,s.id,s.programme,s.batch)).map(s=>[person(s),esc(s.programme),esc(s.batch),btn('Edit settings',`editStudent('${s.id}')`,'small')])),btn('Enrol student',"newStudent()",'primary'));
+  if (masterSection==='Coaches') return tabs+card('Coach master data',search+table(['Coach','Employment type','Hours / week','Speciality',''],
     coaches.map((_,i)=>({i,coach:coachInfo(i)})).filter(({coach})=>matches(coach.name,coach.id,coach.type))
-      .map(({i,coach})=>[person(coach),coach.type,coach.hours,btn('Edit profile',`editCoach(${i})`,'small')])));
+      .map(({i,coach})=>[person(coach),coach.type,coach.hours,esc(coach.speciality||'—'),btn('Edit profile',`editCoach(${i})`,'small')])),btn('Add coach',"addCoachMaster()",'primary'));
   return tabs+card('Skill master data',search+table(['Skill','Level','Prerequisite','Status',''],
     skillRecords().filter(skill=>matches(skill.name,skill.level,skill.prerequisite)).map(skill=>[
       esc(skill.name),esc(skill.level),esc(skill.prerequisite||'None'),badge(skill.active?'Active':'Archived'),btn('Edit skill',`skillEditor('${skill.id}')`,'small')
@@ -1092,10 +1308,11 @@ function invoiceTotals(id,state=rewards) {
   const status = state.payments[id] || initialFee.get(id) || 'Overdue';
   const invoiceId = feeInvoiceId(id);
   const discount = state.entries.reduce((sum,entry) => entry.kind==='redeem' && entry.invoiceId===invoiceId ? sum+entry.points : sum,0);
-  const total = monthlyCharge-discount;
+  const plan=paymentPlanFor(id,state), charge=grossPlan(plan);
+  const total = Math.max(0,charge-discount);
   const paid = status==='Paid' ? total : status==='Partial' ? Math.min(2000,total) : 0;
   const outstanding = ['Waived','Refunded'].includes(status) ? 0 : Math.max(0,total-paid);
-  return {discount,total,paid,outstanding,status:outstanding===0 && !['Waived','Refunded'].includes(status) ? 'Paid' : status};
+  return {plan,charge,discount,total,paid,outstanding,status:outstanding===0 && !['Waived','Refunded'].includes(status) ? 'Paid' : status};
 }
 
 function awardReferral(state,studentId,referredId,points) {
@@ -1153,7 +1370,7 @@ function finishRewards(message) { $('#modal').close(); log(message); renderConte
 
 function newLead() {
   rewardsForm('New enquiry',field('Parent / student name','name')+select('Source','source',leadSources)+
-    select('Programme','programme',programmeOptions)+field('Preferred trial date','date','date')+
+    select('Programme','programme',activeProgrammes())+field('Preferred trial date','date','date')+
     field('Phone number','phone','tel')+select('Communication permission','permission',['Operational updates only','Operational + marketing','Not recorded'])+
     `<label class="wide">Referred by (optional)<select name="referrer">${staffStudentOptions()}</select></label>`,
     'saveNewEnquiry(event)','Save enquiry');
@@ -1221,9 +1438,12 @@ function continueLeadEnrolment(id) {
 function newStudent(leadId='',referrerId,trialSlot) {
   const lead = leads.find(record=>record.id===leadId);
   const suggestedName = lead?.name || '';
+  const programmes=activeProgrammes();
+  const programme=programmes.includes(lead?.programme)?lead.programme:programmes[0];
   rewardsForm('Enrol a student',field('Student name','name','text',suggestedName)+
-    `<label>Programme<select name="programme">${options(programmeOptions,lead?.programme)}</select></label>`+
-    select('Level','level',levels)+select('Batch','batch',batches.map(batch=>batch.id))+
+    `<label>Programme<select name="programme" onchange="updateEnrolmentChoices(this.form)">${options(programmes,programme)}</select></label>
+    <label>Batch<select name="batch" required>${enrolmentBatchOptions(programme)}</select></label>
+    <label>Pricing plan<select name="pricing" required>${enrolmentPricingOptions(programme)}</select></label>`+
     field('Date of birth','dob','date')+field('Guardian name','guardian')+
     `<label>Referred by (optional)<select name="referrer">${staffStudentOptions(referrerId ?? lead?.referrer)}</select></label>
     <label>Points to award (optional)<input type="number" min="1" step="1" inputmode="numeric" name="points"></label>
@@ -1240,7 +1460,10 @@ function saveStudentEnrolment(event) {
     const lead = state.leadRecords[data.leadId] || seedLeads.find(record=>record.id===data.leadId);
     if (data.leadId && (!lead || lead.studentId)) throw new Error('This enquiry already has an enrolment, or is unavailable.');
     const batch=batches.find(record=>record.id===data.batch);
-    if (!batch) throw new Error('Choose a listed batch.');
+    const pricing=feePlans().find(plan=>plan.id===data.pricing&&plan.active&&plan.programme===data.programme);
+    if (!batch?.active||batch.programme!==data.programme) throw new Error('Choose an active batch for this programme.');
+    if (!pricing) throw new Error('Choose an active pricing plan for this programme.');
+    if (batchOccupancy(batch.id,state)>=batch.capacity) throw new Error('This batch is full. Choose another batch.');
     const referrer = data.referrer;
     if (referrer && !studentById(referrer)) throw new Error('Choose a listed referring student.');
     if (points && !referrer) throw new Error('Choose a referring student before awarding points.');
@@ -1249,7 +1472,7 @@ function saveStudentEnrolment(event) {
     const birth=new Date(data.dob+'T00:00:00'), now=new Date();
     const age=now.getFullYear()-birth.getFullYear()-((now.getMonth()<birth.getMonth() || (now.getMonth()===birth.getMonth()&&now.getDate()<birth.getDate()))?1:0);
     if (!Number.isInteger(age) || age<0 || age>120) throw new Error('Enter a valid date of birth.');
-    state.enrolled[id]={id,name,programme:data.programme,level:data.level,batch:batch.id,coach:batch.coach,age,status:'Active',fee:'Overdue',attendance:'Present',progress:0,consent:false,referredBy:referrer};
+    state.enrolled[id]={id,name,programme:batch.programme,level:batch.level,batch:batch.id,coach:batch.coach,pricing:{...pricing},age,status:'Active',fee:'Overdue',attendance:'Present',progress:0,consent:false,referredBy:referrer};
     if (lead) state.leadRecords[lead.id]={...lead,studentId:id,status:'Enrolled',date:data.trialSlot,referrer,source:referrer?'Referral':lead.source};
     if (points) awardReferral(state,referrer,id,points);
     return {id,points};
@@ -1340,7 +1563,7 @@ function familyPortal() {
     ${card('Training progress',person(student)+`<div class="progress"><i style="width:${studentProgressValue(student)}%"></i></div><p>${studentProgressValue(student)}% of assigned skills achieved</p>`+
     (sample?table(['Recent milestone','Coach feedback'],[['Pencil hold','Achieved · good form'],['Back bend','Practising · keep building control']]):'')+btn('Print progress report',"window.print()"))}
     ${card('Session schedule',batch?`<div class="schedule"><span class="time">${esc(batch.time)}</span><div><b>${esc(batch.level)} · ${esc(batch.id)}</b><p>${esc(batch.days)} · Coach ${esc(coachLabel(batch.coach))}</p></div></div>`:'<p>No scheduled batch.</p>')}
-    ${card('Fees & receipts',`<h3>${rupees(invoiceTotals(id).total)}</h3>${badge(invoiceTotals(id).status)}<p>October monthly package<br>Next renewal: 01 November 2026</p>${btn('View invoice',`invoice('${id}',true)`)}`)}
+    ${card('Fees & receipts',`<h3>${rupees(invoiceTotals(id).total)}</h3>${badge(invoiceTotals(id).status)}<p>Plan: ${esc(paymentPlanFor(id).name)}</p>${btn('View invoice',`invoice('${id}',true)`)}`)}
     ${card('Private media & preferences',`<div class="media-thumb">▣</div><p>Approved progress media will appear here.</p>${btn('Communication preferences',"parentPrefs()")}`)}
     </div>`;
 }
@@ -1359,7 +1582,7 @@ function invoice(id, readOnly=false) {
   const amounts=invoiceTotals(id);
   const balance=pointsBalance(id);
   const max=Math.min(balance,amounts.outstanding);
-  const rows=[['Monthly gymnastics',rupees(monthlyCharge)],['Admission fee','₹0'],['GST (not configured)','₹0'],
+  const rows=[ [esc(amounts.plan.name),rupees(amounts.plan.price)],['Admission fee',rupees(amounts.plan.admission)],['Tax ('+amounts.plan.gst+'%)',rupees(Math.round((amounts.plan.price+amounts.plan.admission)*amounts.plan.gst/100))],
     ...(amounts.discount?[['One Dream Points discount','−'+rupees(amounts.discount)]]:[]),
     ['Invoice total',rupees(amounts.total)],['Payment recorded',rupees(amounts.paid)],['Outstanding',rupees(amounts.outstanding)]];
   const staffControls=rewardsStaff() && !readOnly ? `<form class="reward-section" onsubmit="redeemInvoicePoints(event,'${id}')">
@@ -1370,7 +1593,7 @@ function invoice(id, readOnly=false) {
     <select name="status">${options(feeStatuses,amounts.status)}</select></label></div><p id="invoiceError" class="reward-error" role="alert" hidden></p>
     <div class="modalfoot"><button type="submit">Record status</button></div></form>` : '';
   modal('Invoice · '+feeInvoiceId(id),`<div class="splitdetails"><div><h3>${esc(student.name)}</h3><p>${esc(id)} · ${badge(amounts.status)}</p></div>
-    <div><h3>October 2026</h3><p>Due 01 Oct · Renews 01 Nov</p></div></div>${pointsBadge(id)}${table(['Item','Amount'],rows)}${staffControls}
+    <div><h3>${esc(amounts.plan.duration)} fee</h3><p>First invoice</p></div></div>${pointsBadge(id)}${table(['Item','Amount'],rows)}${staffControls}
     <div class="modalfoot">${btn('Print invoice',"window.print()")}${rewardsStaff()&&!readOnly?btn('Payment link',"toast('Connect a payment gateway to create payment links.')"):''}</div>`);
 }
 function redeemInvoicePoints(event,id) {
